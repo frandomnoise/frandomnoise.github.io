@@ -102,6 +102,8 @@ export function texToMathML(src, display = false) {
       if (/[A-Za-z]/.test(t.ch)) return `<mi>${t.ch}</mi>`;
       if (t.ch === "'") return '<mo>′</mo>';
       if (t.ch === '^' || t.ch === '_') fail(`unexpected ${t.ch}`);
+      // Plain brackets keep their size, as in LaTeX. Only \left and \right stretch.
+      if ('()[]|'.includes(t.ch)) return `<mo stretchy="false">${esc(t.ch)}</mo>`;
       return `<mo>${esc(t.ch)}</mo>`;
     }
     const c = t.cmd;

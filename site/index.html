@@ -628,6 +628,17 @@ canvas.pl-con { height: auto; aspect-ratio: 1; max-width: 460px; margin: 0 auto;
 .sdr-form { margin-top: 14px; }
 .sdr-form input[type="range"] { accent-color: var(--accent); padding: 0; background: none; border: 0; }
 #sdr-msg { margin-top: 12px; }
+.sdr-cmd { position: relative; margin: 10px 0 12px; }
+.sdr-log { margin-top: 10px; font-size: 0.86rem; }
+.sdr-log summary { cursor: pointer; color: var(--ink-2); }
+.sdr-log pre { max-height: 320px; overflow: auto; font-size: 0.74rem; }
+.sdr-check { display: grid; gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--rule); }
+.sdr-check-row { display: grid; grid-template-columns: minmax(0, 18rem) minmax(0, 1fr); gap: 4px 16px; align-items: baseline; font-size: 0.86rem; color: var(--ink-2); }
+.sdr-check code { font-size: 0.82rem; background: var(--panel-2); border: 1px solid var(--rule); border-radius: var(--radius); padding: 2px 6px; color: var(--ink); overflow-wrap: anywhere; }
+.sdr-check-row > code { justify-self: start; }
+@media (max-width: 640px) { .sdr-check-row { grid-template-columns: minmax(0, 1fr); } }
+.sdr-cmd pre { margin: 0; padding: 14px 16px; padding-right: 90px; overflow-x: auto; background: var(--screen); color: var(--screen-ink); border-radius: var(--radius); font-size: 0.8rem; line-height: 1.55; }
+.sdr-cmd .btn { position: absolute; top: 8px; right: 8px; padding: 6px 10px; background: var(--panel); }
 .sdr-recbtn.on { background: var(--bad); border-color: var(--bad); color: #fff; }
 .sdr-recinfo { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 0.86rem; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .sdr-recinfo[hidden] { display: none; }
@@ -641,6 +652,35 @@ canvas.sdr-spec { display: block; width: 100%; height: 200px; cursor: crosshair;
 canvas.sdr-wf { display: block; width: 100%; height: 320px; cursor: crosshair; }
 .sdr-notes { margin: 0; padding-left: 1.2em; color: var(--ink-2); display: grid; gap: 4px; }
 @media (max-width: 640px) { canvas.sdr-spec { height: 160px; } canvas.sdr-wf { height: 240px; } .sdr-freq input { width: 100%; } .sdr-freq { flex: 1; } }
+
+/* Tools: Fourier transform pairs */
+.tool-ref { padding: 16px 18px 20px; }
+.ft-intro { display: grid; gap: 10px; margin-bottom: 16px; }
+.ft-intro .model { margin: 0; max-width: 90ch; font-size: 0.82rem; }
+.ft-key { display: inline-block; width: 18px; height: 3px; border-radius: var(--radius); vertical-align: middle; }
+.ft-key-t { background: var(--accent); } .ft-key-f { background: var(--series-2); }
+.ft-ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.ft-ctl label { font-size: 0.84rem; font-weight: 500; color: var(--ink-2); }
+.ft-ctl input[type="range"] { width: 220px; max-width: 100%; accent-color: var(--accent); }
+.ft-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 440px), 1fr)); gap: 12px; }
+.ft-card { margin: 0; border: 1px solid var(--rule); border-radius: var(--radius); background: var(--bg); padding: 10px 12px 12px; min-width: 0; }
+.ft-card figcaption { font-weight: 700; font-size: 0.9rem; margin-bottom: 6px; }
+.ft-pair { display: grid; grid-template-columns: minmax(0, 1fr) 22px minmax(0, 1fr); align-items: start; gap: 6px; }
+.ft-side { display: grid; gap: 2px; justify-items: center; min-width: 0; }
+.ft-side .eq math { font-size: 1em; }
+.ft-svg { width: 100%; }
+.ft-plot { display: block; width: 100%; height: auto; }
+.ft-ax { stroke: var(--ink-3); stroke-width: 1; }
+.ft-axl { font: italic 12px var(--serif); fill: var(--ink-3); }
+.ft-c { fill: none; stroke-width: 2; stroke-linejoin: round; }
+.ft-dash { stroke-dasharray: 4 3; }
+.ft-arrow { width: 22px; margin-top: 44px; fill: none; stroke: var(--ink-3); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.ft-note { font-size: 0.72rem; color: var(--ink-3); text-align: center; }
+.ft-h { margin: 22px 0 8px; font-size: 1rem; }
+.ft-props td { vertical-align: middle; }
+.ft-props .eq { justify-content: flex-start; margin: 0; }
+.ft-side .eq { max-width: 100%; overflow-x: auto; scrollbar-width: thin; }
+@media (max-width: 640px) { .tool-ref { padding: 14px 12px 16px; } .ft-side .eq math { font-size: 0.74em; } .ft-pair { grid-template-columns: minmax(0, 1fr) 16px minmax(0, 1fr); gap: 4px; } }
 
 footer.bottom { border-top: 1px solid var(--rule-strong); padding: 22px 0 36px; font-size: 0.82rem; color: var(--ink-3); }
 footer.bottom .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
@@ -1114,10 +1154,132 @@ const calculators = [
   },
 ];
 
+/* Fourier transform pairs: a reference panel on the Tools page.
+   Convention: X(f) = integral of x(t) exp(-j 2 pi f t) dt, f in Hz, sinc(x) = sin(pi x) / (pi x).
+   Each pair has a small plot of x(t) and X(f). T scales the plotted pairs. */
+const ftSinc = x => (Math.abs(x) < 1e-9 ? 1 : Math.sin(Math.PI * x) / (Math.PI * x));
+const FT_TR = [-3, 3], FT_FR = [-4, 4];
+const FT_PAIRS = [
+  { name: 'Impulse', x: String.raw`\delta(t)`, X: String.raw`1`,
+    t: { yr: [-0.3, 1.4], deltas: () => [[0, 1]] }, f: { yr: [-0.3, 1.4], curves: () => [{ fn: () => 1 }] } },
+  { name: 'Constant (DC)', x: String.raw`1`, X: String.raw`\delta(f)`,
+    t: { yr: [-0.3, 1.4], curves: () => [{ fn: () => 1 }] }, f: { yr: [-0.3, 1.4], deltas: () => [[0, 1]] } },
+  { name: 'Delayed impulse', x: String.raw`\delta(t - T)`, X: String.raw`e^{-j 2\pi f T}`, fNote: 'real part solid, imaginary dashed',
+    t: { yr: [-0.3, 1.4], deltas: T => [[T, 1]] },
+    f: { yr: [-1.4, 1.4], curves: T => [{ fn: f => Math.cos(2 * Math.PI * f * T) }, { fn: f => -Math.sin(2 * Math.PI * f * T), dash: true }] } },
+  { name: 'Complex exponential', x: String.raw`e^{j 2\pi f_0 t}`, X: String.raw`\delta(f - f_0)`, tNote: 'f0 = 1/T, real part solid, imaginary dashed',
+    t: { yr: [-1.4, 1.4], curves: T => [{ fn: t => Math.cos(2 * Math.PI * t / T) }, { fn: t => Math.sin(2 * Math.PI * t / T), dash: true }] },
+    f: { yr: [-0.3, 1.4], deltas: T => [[1 / T, 1]] } },
+  { name: 'Cosine', x: String.raw`\cos(2\pi f_0 t)`, X: String.raw`\frac{1}{2}\left[\delta(f - f_0) + \delta(f + f_0)\right]`, tNote: 'f0 = 1/T',
+    t: { yr: [-1.4, 1.4], curves: T => [{ fn: t => Math.cos(2 * Math.PI * t / T) }] },
+    f: { yr: [-0.3, 0.8], deltas: T => [[-1 / T, 0.5], [1 / T, 0.5]] } },
+  { name: 'Sine', x: String.raw`\sin(2\pi f_0 t)`, X: String.raw`\frac{1}{2j}\left[\delta(f - f_0) - \delta(f + f_0)\right]`, tNote: 'f0 = 1/T', fNote: 'imaginary part',
+    t: { yr: [-1.4, 1.4], curves: T => [{ fn: t => Math.sin(2 * Math.PI * t / T) }] },
+    f: { yr: [-0.8, 0.8], deltas: T => [[-1 / T, 0.5, true], [1 / T, -0.5, true]] } },
+  { name: 'Rectangular pulse', x: String.raw`\operatorname{rect}\left(\frac{t}{T}\right)`, X: String.raw`T\,\operatorname{sinc}(f T)`,
+    t: { yr: [-0.3, 1.4], curves: T => [{ fn: t => (Math.abs(t) < T / 2 ? 1 : Math.abs(t) === T / 2 ? 0.5 : 0) }] },
+    f: { yr: [-0.6, 2.2], curves: T => [{ fn: f => T * ftSinc(f * T) }] } },
+  { name: 'Sinc pulse (ideal low-pass)', x: String.raw`B\,\operatorname{sinc}(B t)`, X: String.raw`\operatorname{rect}\left(\frac{f}{B}\right)`, tNote: 'B = 1/T',
+    t: { yr: [-0.6, 2.2], curves: T => [{ fn: t => ftSinc(t / T) / T }] },
+    f: { yr: [-0.3, 1.4], curves: T => [{ fn: f => (Math.abs(f) < 1 / (2 * T) ? 1 : 0) }] } },
+  { name: 'Triangular pulse', x: String.raw`\Lambda\left(\frac{t}{T}\right)`, X: String.raw`T\,\operatorname{sinc}^2(f T)`,
+    t: { yr: [-0.3, 1.4], curves: T => [{ fn: t => Math.max(0, 1 - Math.abs(t) / T) }] },
+    f: { yr: [-0.3, 2.2], curves: T => [{ fn: f => T * ftSinc(f * T) ** 2 }] } },
+  { name: 'Gaussian', x: String.raw`e^{-\pi (t/T)^2}`, X: String.raw`T\,e^{-\pi (f T)^2}`,
+    t: { yr: [-0.3, 1.4], curves: T => [{ fn: t => Math.exp(-Math.PI * (t / T) ** 2) }] },
+    f: { yr: [-0.3, 2.2], curves: T => [{ fn: f => T * Math.exp(-Math.PI * (f * T) ** 2) }] } },
+  { name: 'Decaying exponential', x: String.raw`e^{-a t}\,u(t),\quad a > 0`, X: String.raw`\frac{1}{a + j 2\pi f}`, tNote: 'a = 1/T', fNote: 'magnitude |X(f)|',
+    t: { yr: [-0.3, 1.4], curves: T => [{ fn: t => (t >= 0 ? Math.exp(-t / T) : 0) }] },
+    f: { yr: [-0.3, 2.2], curves: T => [{ fn: f => 1 / Math.hypot(1 / T, 2 * Math.PI * f) }] } },
+  { name: 'Two-sided exponential', x: String.raw`e^{-a{|t|}}`, X: String.raw`\frac{2a}{a^2 + (2\pi f)^2}`, tNote: 'a = 1/T',
+    t: { yr: [-0.3, 1.4], curves: T => [{ fn: t => Math.exp(-Math.abs(t) / T) }] },
+    f: { yr: [-0.3, 4.4], curves: T => [{ fn: f => (2 / T) / (1 / T ** 2 + (2 * Math.PI * f) ** 2) }] } },
+  { name: 'Unit step', x: String.raw`u(t)`, X: String.raw`\frac{1}{j 2\pi f} + \frac{1}{2}\delta(f)`, fNote: 'magnitude, impulse at DC',
+    t: { yr: [-0.3, 1.4], curves: () => [{ fn: t => (t > 0 ? 1 : t === 0 ? 0.5 : 0) }] },
+    f: { yr: [-0.3, 1.4], curves: () => [{ fn: f => 1 / (2 * Math.PI * Math.abs(f)) }], deltas: () => [[0, 0.5]] } },
+  { name: 'Sign function', x: String.raw`\operatorname{sgn}(t)`, X: String.raw`\frac{1}{j\pi f}`, fNote: 'magnitude |X(f)|',
+    t: { yr: [-1.4, 1.4], curves: () => [{ fn: t => Math.sign(t) }] },
+    f: { yr: [-0.3, 1.4], curves: () => [{ fn: f => 1 / (Math.PI * Math.abs(f)) }] } },
+  { name: 'Impulse train (sampling)', x: String.raw`\sum_{n=-\infty}^{\infty} \delta(t - nT)`, X: String.raw`\frac{1}{T}\sum_{k=-\infty}^{\infty} \delta\left(f - \frac{k}{T}\right)`,
+    t: { yr: [-0.3, 1.4], deltas: T => { const d = []; for (let n = -12; n <= 12; n++) if (Math.abs(n * T) <= 3) d.push([n * T, 1]); return d; } },
+    f: { yr: [-0.3, 2.4], deltas: T => { const d = []; for (let k = -16; k <= 16; k++) if (Math.abs(k / T) <= 4) d.push([k / T, 1 / T]); return d; } } },
+];
+const FT_PROPS = [
+  ['Linearity', String.raw`a\,x(t) + b\,y(t)`, String.raw`a\,X(f) + b\,Y(f)`],
+  ['Time shift', String.raw`x(t - t_0)`, String.raw`e^{-j 2\pi f t_0} X(f)`],
+  ['Frequency shift (mixing)', String.raw`e^{j 2\pi f_0 t} x(t)`, String.raw`X(f - f_0)`],
+  ['Modulation', String.raw`x(t)\cos(2\pi f_0 t)`, String.raw`\frac{1}{2}\left[X(f - f_0) + X(f + f_0)\right]`],
+  ['Scaling', String.raw`x(a t)`, String.raw`\frac{1}{{|a|}} X\left(\frac{f}{a}\right)`],
+  ['Convolution', String.raw`(x * y)(t)`, String.raw`X(f)\,Y(f)`],
+  ['Multiplication (windowing)', String.raw`x(t)\,y(t)`, String.raw`(X * Y)(f)`],
+  ['Differentiation', String.raw`\frac{d}{dt} x(t)`, String.raw`j 2\pi f\, X(f)`],
+  ['Duality', String.raw`X(t)`, String.raw`x(-f)`],
+  ['Conjugation', String.raw`x^*(t)`, String.raw`X^*(-f)`],
+];
+
+// One mini plot as SVG: axes through zero, curves sampled across the range, impulses as arrows.
+function ftPlot(spec, T, xr, axis, color) {
+  const W = 240, H = 120, L = 6, R = 14, top = 8, bot = 10, [x0, x1] = xr, [y0, y1] = spec.yr;
+  const X = v => L + (v - x0) / (x1 - x0) * (W - L - R), Y = v => top + (y1 - Math.max(y0, Math.min(y1, v))) / (y1 - y0) * (H - top - bot);
+  let s = `<line class="ft-ax" x1="${L}" y1="${Y(0)}" x2="${W - 4}" y2="${Y(0)}"/><line class="ft-ax" x1="${X(0)}" y1="${top - 2}" x2="${X(0)}" y2="${H - bot + 4}"/>`;
+  s += `<text class="ft-axl" x="${W - 2}" y="${Y(0) - 4}" text-anchor="end">${axis}</text>`;
+  for (const c of spec.curves ? spec.curves(T) : []) {
+    const pts = [];
+    for (let i = 0; i <= 480; i++) { const v = x0 + (x1 - x0) * i / 480, y = c.fn(v); if (Number.isFinite(y)) pts.push(`${X(v).toFixed(1)},${Y(y).toFixed(1)}`); }
+    s += `<polyline class="ft-c${c.dash ? ' ft-dash' : ''}" style="stroke:${color}" points="${pts.join(' ')}"/>`;
+  }
+  for (const [p, hgt, imag] of spec.deltas ? spec.deltas(T) : []) {
+    if (p < x0 || p > x1) continue;
+    const x = X(p), ya = Y(0), yb = Y(hgt), dir = hgt >= 0 ? 1 : -1;
+    s += `<line class="ft-c${imag ? ' ft-dash' : ''}" style="stroke:${color}" x1="${x}" y1="${ya}" x2="${x}" y2="${yb + dir * 3}"/><path style="fill:${color}" d="M${x - 4},${yb + dir * 7} L${x},${yb} L${x + 4},${yb + dir * 7} Z"/>`;
+  }
+  return `<svg class="ft-plot" viewBox="0 0 ${W} ${H}" role="img" aria-label="${axis === 't' ? 'time signal' : 'spectrum'}">${s}</svg>`;
+}
+
+function ftPanel(eq) {
+  const body = `<div class="ft">
+    <div class="ft-intro">
+      <div class="eqs">${eq(String.raw`X(f) = \int_{-\infty}^{\infty} x(t)\, e^{-j 2\pi f t}\, dt`)}${eq(String.raw`x(t) = \int_{-\infty}^{\infty} X(f)\, e^{j 2\pi f t}\, df`)}${eq(String.raw`\operatorname{sinc}(x) = \frac{\sin(\pi x)}{\pi x}`)}</div>
+      <p class="model">Frequency f in Hz (ordinary frequency, not ω = 2πf). rect is 1 for |t| &lt; 1/2, Λ is the unit triangle of half-width 1, u(t) is the unit step. The plots use arbitrary units: x(t) in <span class="ft-key ft-key-t"></span> on the left, X(f) in <span class="ft-key ft-key-f"></span> on the right, impulses drawn as arrows with height equal to their weight.</p>
+      <div class="ft-ctl"><label for="ft-T">Scale T <span id="ft-Tv"></span></label><input type="range" id="ft-T" min="0.5" max="2" step="0.05" value="1"><span class="small muted">Wider in time is narrower in frequency.</span></div>
+    </div>
+    <div class="ft-grid">${FT_PAIRS.map((p, i) => `
+      <figure class="ft-card">
+        <figcaption>${h(p.name)}</figcaption>
+        <div class="ft-pair">
+          <div class="ft-side"><div class="ft-svg" data-i="${i}" data-k="t"></div>${eq(p.x)}${p.tNote ? `<div class="ft-note">${h(p.tNote)}</div>` : ''}</div>
+          <svg class="ft-arrow" viewBox="0 0 24 12" aria-hidden="true"><path d="M2 6h20M6 2 2 6l4 4M18 2l4 4-4 4"/></svg>
+          <div class="ft-side"><div class="ft-svg" data-i="${i}" data-k="f"></div>${eq(p.X)}${p.fNote ? `<div class="ft-note">${h(p.fNote)}</div>` : ''}</div>
+        </div>
+      </figure>`).join('')}
+    </div>
+    <h3 class="ft-h">Properties</h3>
+    <div class="table-wrap"><table class="ft-props stack">
+      <thead><tr><th>Property</th><th>x(t)</th><th>X(f)</th></tr></thead>
+      <tbody>${FT_PROPS.map(([n, a, b]) => `<tr><td data-label="Property">${h(n)}</td><td data-label="x(t)">${eq(a)}</td><td data-label="X(f)">${eq(b)}</td></tr>`).join('')}
+        <tr><td data-label="Property">Parseval (energy)</td><td colspan="2" data-label="">${eq(String.raw`\int_{-\infty}^{\infty} {|x(t)|}^2\, dt = \int_{-\infty}^{\infty} {|X(f)|}^2\, df`)}</td></tr>
+      </tbody>
+    </table></div>
+  </div>`;
+  const bind = el => {
+    const draw = () => {
+      const T = +$('#ft-T', el).value;
+      $('#ft-Tv', el).textContent = `(${T.toFixed(2)})`;
+      el.querySelectorAll('.ft-svg').forEach(d => {
+        const p = FT_PAIRS[+d.dataset.i], t = d.dataset.k === 't';
+        d.innerHTML = ftPlot(t ? p.t : p.f, T, t ? FT_TR : FT_FR, t ? 't' : 'f', t ? 'var(--accent)' : 'var(--series-2)');
+      });
+    };
+    $('#ft-T', el).addEventListener('input', draw);
+    draw();
+  };
+  return { body, bind };
+}
+
 route('tools', async view => {
   document.title = 'Tools - frandomnoise';
   view.innerHTML = `<div class="page-head"><h1>Tools</h1>
-    <p>Calculators for everyday RF work. Open one to enter values and see the model and formulas it uses, and where they stop being valid.</p></div>
+    <p>Calculators and references for everyday RF work. Open one to enter values and see the model and formulas it uses, and where they stop being valid.</p></div>
     <div class="tools" id="calcs"></div>`;
   // Same LaTeX to MathML converter the blog uses at build time (copied to js/ by the build).
   let tex = null;
@@ -1167,6 +1329,12 @@ route('tools', async view => {
     el.addEventListener('input', run);
     run();
   }
+  // Reference panel: Fourier transform pairs with plots.
+  const ft = ftPanel(eq), fel = document.createElement('details');
+  fel.className = 'tool';
+  fel.innerHTML = `<summary><h2>Fourier transform pairs</h2><span class="label">fourier</span><span class="chev" aria-hidden="true"></span></summary><div class="tool-ref">${ft.body}</div>`;
+  root.appendChild(fel);
+  ft.bind(fel);
 });
 
 /* ============================================================
@@ -3367,16 +3535,28 @@ const R82XX_MIX_STEPS = [0, 5, 10, 10, 19, 9, 10, 25, 17, 10, 8, 16, 13, 6, 3, -
 const bitrev8 = b => { let r = 0; for (let i = 0; i < 8; i++) r |= ((b >> i) & 1) << (7 - i); return r; };
 
 class RtlSdr {
-  constructor(dev) { this.dev = dev; this.ppm = 0; this.direct = 0; this.tuner = null; }
+  constructor(dev) { this.dev = dev; this.ppm = 0; this.direct = 0; this.tuner = null; this.log = []; }
+  // Last 80 control transfers, shown when connecting fails so the exact sequence can be reported.
+  note(dir, value, index, bytes, status) {
+    const hx = n => n.toString(16).padStart(2, '0');
+    this.log.push(`${dir} value=0x${value.toString(16)} index=0x${index.toString(16)} ${dir === 'out' ? '[' + [...bytes].map(hx).join(' ') + ']' : 'len=' + bytes} ${status}`);
+    if (this.log.length > 80) this.log.shift();
+  }
 
   // ---- raw USB access (vendor control transfers, as in librtlsdr)
   async ctlOut(value, index, bytes) {
-    const r = await this.dev.controlTransferOut({ requestType: 'vendor', recipient: 'device', request: 0, value, index }, new Uint8Array(bytes));
-    if (r.status !== 'ok') throw new Error(`USB write failed (${r.status})`);
+    let r;
+    try { r = await this.dev.controlTransferOut({ requestType: 'vendor', recipient: 'device', request: 0, value, index }, new Uint8Array(bytes)); }
+    catch (e) { this.note('out', value, index, bytes, 'error: ' + e.message); throw e; }
+    this.note('out', value, index, bytes, r.status);
+    if (r.status !== 'ok') throw new Error(`USB write failed (${r.status}) at value 0x${value.toString(16)}, index 0x${index.toString(16)}`);
   }
   async ctlIn(value, index, len) {
-    const r = await this.dev.controlTransferIn({ requestType: 'vendor', recipient: 'device', request: 0, value, index }, len);
-    if (r.status !== 'ok') throw new Error(`USB read failed (${r.status})`);
+    let r;
+    try { r = await this.dev.controlTransferIn({ requestType: 'vendor', recipient: 'device', request: 0, value, index }, len); }
+    catch (e) { this.note('in', value, index, len, 'error: ' + e.message); throw e; }
+    this.note('in', value, index, len, r.status + (r.data ? ' [' + [...new Uint8Array(r.data.buffer, r.data.byteOffset, r.data.byteLength)].map(n => n.toString(16).padStart(2, '0')).join(' ') + ']' : ''));
+    if (r.status !== 'ok') throw new Error(`USB read failed (${r.status}) at value 0x${value.toString(16)}, index 0x${index.toString(16)}`);
     return new Uint8Array(r.data.buffer, r.data.byteOffset, r.data.byteLength);
   }
   writeReg(block, addr, val, len) { return this.ctlOut(addr, (block << 8) | 0x10, len === 1 ? [val & 0xff] : [(val >> 8) & 0xff, val & 0xff]); }
@@ -3390,26 +3570,49 @@ class RtlSdr {
 
   async open() {
     const d = this.dev;
-    await d.open();
-    if (d.configuration === null) await d.selectConfiguration(1);
-    try { await d.claimInterface(0); }
-    catch (e) { throw new Error('Could not claim the USB interface. Another program or the dvb_usb_rtl28xxu kernel driver is using the dongle.'); }
-    await this.initBaseband();
-    await this.repeater(true);
-    for (const [addr, chip, xtal] of [[0x34, 'R820T', RTL_XTAL], [0x74, 'R828D', 16000000]]) {
-      try {
-        await this.i2cWrite(addr, [0x00]);
-        const v = await this.i2cRead(addr, 1);
-        if (v[0] === 0x69) { this.tuner = new R82xx(this, addr, chip, xtal); break; }
-      } catch (e) { /* no tuner at this address */ }
+    let step = 'opening the device';
+    try {
+      try { await d.open(); }
+      catch (e) { throw new Error('The system denied access to the dongle (' + e.message + '). On Ubuntu, run the setup commands below, then unplug and replug the dongle and restart the browser.'); }
+      if (d.configuration === null) await d.selectConfiguration(1);
+      try { await d.claimInterface(0); }
+      catch (e) { throw new Error('Could not claim the USB interface: another program or the dvb_usb_rtl28xxu kernel driver is using the dongle. Close other SDR programs, or run the setup commands below and replug the dongle.'); }
+      // librtlsdr: a failed first write means the dongle needs a USB reset (common right after
+      // the kernel driver lets go of it).
+      step = 'the first register write';
+      try { await this.writeReg(RTL_BLK.USB, 0x2000, 0x09, 1); }
+      catch (e) {
+        step = 'resetting the dongle';
+        await d.reset();
+        if (!d.opened) await d.open();
+        if (d.configuration === null) await d.selectConfiguration(1);
+        try { await d.claimInterface(0); } catch (e2) { /* still claimed after the reset */ }
+        step = 'the first register write after a reset';
+        await this.writeReg(RTL_BLK.USB, 0x2000, 0x09, 1);
+      }
+      step = 'initialising the RTL2832U';
+      await this.initBaseband();
+      step = 'detecting the tuner';
+      await this.repeater(true);
+      for (const [addr, chip, xtal] of [[0x34, 'R820T', RTL_XTAL], [0x74, 'R828D', 16000000]]) {
+        try {
+          await this.i2cWrite(addr, [0x00]);
+          const v = await this.i2cRead(addr, 1);
+          if (v[0] === 0x69) { this.tuner = new R82xx(this, addr, chip, xtal); break; }
+        } catch (e) { /* no tuner at this address */ }
+      }
+      if (!this.tuner) { await this.repeater(false); throw new Error('Tuner not supported. This driver handles the R820T, R820T2, R860 and R828D tuners.'); }
+      step = 'setting up the tuner';
+      await this.demodWrite(1, 0xb1, 0x1a);   // disable Zero-IF mode
+      await this.demodWrite(0, 0x08, 0x4d);   // only enable the In-phase ADC input
+      await this.setIfFreq(R82XX_IF);
+      await this.demodWrite(1, 0x15, 0x01);   // enable spectrum inversion
+      await this.tuner.init();
+      await this.repeater(false);
+    } catch (e) {
+      if (/^USB (write|read) failed/.test(e.message)) throw new Error(`${e.message}, while ${step}.`);
+      throw e;
     }
-    if (!this.tuner) { await this.repeater(false); throw new Error('Tuner not supported. This driver handles the R820T, R820T2, R860 and R828D tuners.'); }
-    await this.demodWrite(1, 0xb1, 0x1a);   // disable Zero-IF mode
-    await this.demodWrite(0, 0x08, 0x4d);   // only enable the In-phase ADC input
-    await this.setIfFreq(R82XX_IF);
-    await this.demodWrite(1, 0x15, 0x01);   // enable spectrum inversion
-    await this.tuner.init();
-    await this.repeater(false);
   }
 
   async initBaseband() {
@@ -3513,18 +3716,37 @@ class R82xx {
     this.regs = R82XX_INIT.slice(); this.intFreq = R82XX_IF; this.hasLock = false; this.filCal = 0;
   }
   get xtal() { return this.xtal0 * (1 + this.rtl.ppm / 1e6); }
+  // An I2C write the tuner does not acknowledge comes back as a USB stall. Retry it, then
+  // fall back to one register per message, and name the register if it still fails.
+  async i2cTry(bytes, tries = 3) {
+    for (let t = 1; ; t++) {
+      try { return await this.rtl.i2cWrite(this.addr, bytes); }
+      catch (e) { if (t >= tries) throw e; await sleep(5 * t); }
+    }
+  }
   async write(reg, vals) {
     for (let i = 0; i < vals.length; i += 7) {   // librtlsdr caps I2C messages at 8 bytes
-      const part = vals.slice(i, i + 7);
-      await this.rtl.i2cWrite(this.addr, [reg + i, ...part]);
-      part.forEach((v, k) => { if (reg + i + k >= 5) this.regs[reg + i + k - 5] = v; });
+      const part = vals.slice(i, i + 7), r0 = reg + i;
+      try { await this.i2cTry([r0, ...part]); }
+      catch (e) {
+        if (part.length === 1) throw new Error(`${e.message}, tuner register 0x${r0.toString(16)}`);
+        for (let k = 0; k < part.length; k++) {
+          try { await this.i2cTry([r0 + k, part[k]]); }
+          catch (e2) { throw new Error(`${e2.message}, tuner register 0x${(r0 + k).toString(16)}`); }
+        }
+      }
+      part.forEach((v, k) => { if (r0 + k >= 5) this.regs[r0 + k - 5] = v; });
     }
   }
   writeReg(reg, val) { return this.write(reg, [val & 0xff]); }
   writeMask(reg, val, mask) { const old = this.regs[reg - 5]; return this.writeReg(reg, (old & ~mask) | (val & mask)); }
   async read(len) {   // reads always start at register 0 and come back bit-reversed
-    await this.rtl.i2cWrite(this.addr, [0x00]);
-    return [...await this.rtl.i2cRead(this.addr, len)].map(bitrev8);
+    for (let t = 1; ; t++) {
+      try {
+        await this.i2cTry([0x00]);
+        return [...await this.rtl.i2cRead(this.addr, len)].map(bitrev8);
+      } catch (e) { if (t >= 3) throw new Error(`${e.message}, reading the tuner status`); await sleep(5 * t); }
+    }
   }
 
   async init() {
@@ -4650,6 +4872,8 @@ route('websdr', view => {
         </div>
       </div>
       <div class="notice" id="sdr-msg" hidden></div>
+      <details class="sdr-log" id="sdr-log" hidden><summary>USB log of the failed connection (last 80 transfers)</summary>
+        <div class="sdr-cmd"><pre id="sdr-log-text"></pre><button class="btn ghost" type="button" id="sdr-log-copy">Copy</button></div></details>
       <dl class="kv sdr-kv" id="sdr-dev"></dl>
     </section>
     <section class="panel" style="margin-bottom:16px">
@@ -4659,11 +4883,36 @@ route('websdr', view => {
       <canvas class="sdr-wf" id="sdr-wf"></canvas>
       <div class="pl-read" id="sdr-read">Click the spectrum or waterfall to tune there, scroll over it to step the frequency.</div>
     </section>
+    <section class="panel" style="margin-bottom:16px" id="sdr-setup">
+      <div class="panel-head"><h2>Set up on Ubuntu</h2><span class="label">one time</span></div>
+      <p class="small muted" style="margin-top:0">Linux keeps the dongle away from the browser until three things are in place. Paste these commands in a terminal once (they ask for your password), then unplug and replug the dongle and restart the browser.</p>
+      <div class="sdr-cmd"><pre id="sdr-cmds"># 1. Snap Chromium only: allow raw USB access (WebUSB)
+sudo snap connect chromium:raw-usb
+
+# 2. Stop the DVB-TV kernel driver from taking the dongle
+printf 'blacklist dvb_usb_rtl28xxu\\nblacklist rtl2832_sdr\\nblacklist rtl2832\\n' | sudo tee /etc/modprobe.d/blacklist-rtlsdr.conf
+# if modprobe says the module is in use, detach it from the dongle instead
+sudo modprobe -r rtl2832_sdr dvb_usb_rtl28xxu rtl2832 || for i in /sys/bus/usb/drivers/dvb_usb_rtl28xxu/*:*; do basename $i | sudo tee /sys/bus/usb/drivers/dvb_usb_rtl28xxu/unbind; done
+
+# 3. Let your user open the dongle without root
+printf 'SUBSYSTEM=="usb", ATTRS{idVendor}=="0bda", ATTRS{idProduct}=="2838", MODE="0666"\\nSUBSYSTEM=="usb", ATTRS{idVendor}=="0bda", ATTRS{idProduct}=="2832", MODE="0666"\\n' | sudo tee /etc/udev/rules.d/20-rtlsdr.rules
+sudo udevadm control --reload-rules &amp;&amp; sudo udevadm trigger</pre><button class="btn ghost" type="button" id="sdr-copy">Copy</button></div>
+      <ol class="small sdr-notes">
+        <li><b>raw-usb</b>: Ubuntu installs Chromium as a snap, which blocks USB devices until this permission is connected. Skip it with Google Chrome or Edge.</li>
+        <li><b>Kernel driver</b>: Linux treats the dongle as a DVB-T TV receiver and grabs it. Blacklisting stops it loading from the next boot. The modprobe line unloads it now, or detaches it from the dongle if it is busy. Without that step, replugging the dongle hands it straight back to the TV driver.</li>
+        <li><b>udev rule</b>: the USB device file belongs to root. The rule makes it readable and writable for your user.</li>
+      </ol>
+      <div class="sdr-check">
+        <div class="label">Check that it worked</div>
+        <div class="sdr-check-row"><code>ls -l /dev/bus/usb/*/*</code><span>the dongle's line starts with <code>crw-rw-rw-</code></span></div>
+        <div class="sdr-check-row"><code>lsmod | grep dvb_usb_rtl28xxu</code><span>prints nothing</span></div>
+      </div>
+    </section>
     <section class="panel">
       <div class="panel-head"><h2>Notes</h2><span class="label">setup</span></div>
       <ul class="small sdr-notes">
         <li>Needs a Chromium-based browser over HTTPS and an RTL2832U dongle with an R820T, R820T2, R860 or R828D tuner (most RTL-SDRs, including the RTL-SDR Blog V3).</li>
-        <li>Linux: unload or blacklist the DVB driver first (<code>sudo rmmod dvb_usb_rtl28xxu</code>) and allow your user to access the device with a udev rule.</li>
+        <li>Linux: see "Set up on Ubuntu" above. Other distributions need the same three steps.</li>
         <li>Windows: install the WinUSB driver for the dongle, for example with Zadig.</li>
         <li>The tuner covers about 24 MHz to 1.7 GHz. Below that, dongles with a direct sampling mod (the RTL-SDR Blog V3 has it) receive HF with "HF direct sampling" on and the antenna on the HF input. The RTL-SDR Blog V4 uses its own upconverter for HF, which this driver does not drive.</li>
         <li>The spectrum is shown in dBFS. Signal levels are relative to the ADC full scale, not calibrated in dBm.</li>
@@ -4850,7 +5099,7 @@ route('websdr', view => {
     let dev;
     try { dev = await navigator.usb.requestDevice({ filters: RTL_FILTERS }); }
     catch (e) { if (e.name !== 'NotFoundError') msg(e.message); return; }
-    msg(''); $v('sdr-state').textContent = 'connecting';
+    msg(''); $v('sdr-log').hidden = true; $v('sdr-state').textContent = 'connecting';
     $v('sdr-connect').disabled = true;
     const rtl = new RtlSdr(dev); rtl.ppm = P.ppm;
     try {
@@ -4862,6 +5111,7 @@ route('websdr', view => {
       await start();
     } catch (e) {
       msg(e.message); $v('sdr-state').textContent = 'not connected';
+      if (rtl.log.length) { $v('sdr-log-text').textContent = `${navigator.userAgent}\n${e.message}\n\n${rtl.log.join('\n')}`; $v('sdr-log').hidden = false; }
       await rtl.close();
     }
     $v('sdr-connect').disabled = false;
@@ -4888,6 +5138,18 @@ route('websdr', view => {
   $v('sdr-rate').addEventListener('change', () => { P.rate = +$v('sdr-rate').value; save(); restart(); });
   $v('sdr-ppm').addEventListener('change', () => { P.ppm = Math.round(parseFloat($v('sdr-ppm').value) || 0); save(); restart(); });
   $v('sdr-direct').addEventListener('change', () => { P.direct = $v('sdr-direct').checked; save(); restart(); });
+  $v('sdr-log-copy').addEventListener('click', async () => {
+    const b = $v('sdr-log-copy');
+    try { await navigator.clipboard.writeText($v('sdr-log-text').textContent); b.textContent = 'Copied'; }
+    catch (e) { const r = document.createRange(); r.selectNodeContents($v('sdr-log-text')); getSelection().removeAllRanges(); getSelection().addRange(r); b.textContent = 'Selected, press Ctrl+C'; }
+    setTimeout(() => { b.textContent = 'Copy'; }, 2000);
+  });
+  $v('sdr-copy').addEventListener('click', async () => {
+    const b = $v('sdr-copy');
+    try { await navigator.clipboard.writeText($v('sdr-cmds').textContent); b.textContent = 'Copied'; }
+    catch (e) { const r = document.createRange(); r.selectNodeContents($v('sdr-cmds')); getSelection().removeAllRanges(); getSelection().addRange(r); b.textContent = 'Selected, press Ctrl+C'; }
+    setTimeout(() => { b.textContent = 'Copy'; }, 2000);
+  });
   $v('sdr-rtlagc').addEventListener('change', () => { P.rtlagc = $v('sdr-rtlagc').checked; save(); if (S.rtl) queue(() => S.rtl.setRtlAgc(P.rtlagc)); });
 
   // ---- spectrum and waterfall (shared x axis: same frame padding)

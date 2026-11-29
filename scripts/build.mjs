@@ -8,6 +8,7 @@
 //
 // Output (dist/):
 //   index.html     copied from site/index.html
+//   js/tex2mathml.js  LaTeX to MathML converter, loaded by the Tools page
 //   posts.json     published posts, newest first, with pre-rendered HTML
 //   CNAME          custom domain for GitHub Pages
 //   robots.txt
@@ -224,6 +225,9 @@ async function build() {
   await mkdir(OUT, { recursive: true });
 
   await cp(join(ROOT, config.siteDir), OUT, { recursive: true });
+  // The Tools page renders its formulas with the same LaTeX converter the posts use.
+  await mkdir(join(OUT, 'js'), { recursive: true });
+  await cp(join(ROOT, 'scripts', 'tex2mathml.mjs'), join(OUT, 'js', 'tex2mathml.js'));
   await writeFile(join(OUT, 'posts.json'), JSON.stringify(posts));
   // GitHub's default *.github.io host needs no CNAME; a custom domain does.
   if (!config.domain.endsWith('.github.io')) await writeFile(join(OUT, 'CNAME'), config.domain + '\n');

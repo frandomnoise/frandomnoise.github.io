@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>frandomnoise</title>
-<meta name="description" content="Software defined radio notebook: DSP, RF calculators, frequency database, satellites and propagation.">
+<meta name="description" content="Software defined radio notebook: DSP, RF tools, frequency database, satellites and propagation.">
 <meta name="color-scheme" content="light dark">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -31,13 +31,24 @@
   --accent-ink: #ffffff;
   --warn: #a16207;
   --bad: #b91c1c;
-  --screen: #0f1a14;
-  --screen-ink: #7ee2a0;
-  --screen-grid: rgba(126, 226, 160, 0.12);
-  --screen-land: rgba(126, 226, 160, 0.42);
+  /* "screen": result readouts, code blocks and maps */
+  --screen: #e4e9e0;
+  --screen-ink: #0f5a2b;
+  --screen-key: #4b6b56;
+  --screen-warn: #9a5b06;
+  --screen-grid: rgba(20, 83, 45, 0.13);
+  --screen-land: rgba(20, 83, 45, 0.5);
+  --screen-obs: #b45309;
+  --shade-day: rgba(255, 255, 255, 0.55);
+  --shade-twi: rgba(80, 120, 140, 0.22);
+  --shade-dusk: rgba(20, 40, 30, 0.12);
+  --shade-night: rgba(20, 40, 30, 0.22);
+  --map-mark: #141b17;
+  --map-halo: #f4f6f1;
   --series-2: #2563eb;
-  --fo-lo: #d9620b;
-  --fo-hi: #fde68a;
+  --fo-lo: #c2410c;
+  --cmap: #eef2ea #b9dbad #6db36a #2b7d43 #12502a #0a2415;
+  --fo-hi: #eab308;
   --shadow: none;
   --pop: 0 6px 20px rgba(20, 30, 25, 0.12);
   --mono: ui-monospace, "SF Mono", "JetBrains Mono", "Cascadia Mono", Menlo, Consolas, monospace;
@@ -61,8 +72,20 @@
     --bad: #f87171;
     --screen: #070c09;
     --screen-ink: #7ee2a0;
+    --screen-key: rgba(126, 226, 160, 0.65);
+    --screen-warn: #f5c46b;
     --screen-grid: rgba(126, 226, 160, 0.10);
     --screen-land: rgba(126, 226, 160, 0.38);
+    --screen-obs: #f5c46b;
+    --shade-day: rgba(255, 255, 255, 0.08);
+    --shade-twi: rgba(150, 175, 255, 0.30);
+    --shade-dusk: rgba(0, 0, 0, 0.22);
+    --shade-night: rgba(0, 0, 0, 0.45);
+    --map-mark: #ffffff;
+    --map-halo: #0b100d;
+    --fo-lo: #d9620b;
+    --fo-hi: #fde68a;
+    --cmap: #08110c #0f3d24 #1f7a3a #6cc04a #e8e15a #fffbe0;
     --series-2: #60a5fa;
     --shadow: none;
     --pop: 0 6px 24px rgba(0, 0, 0, 0.5);
@@ -83,8 +106,20 @@
   --bad: #f87171;
   --screen: #070c09;
   --screen-ink: #7ee2a0;
+  --screen-key: rgba(126, 226, 160, 0.65);
+  --screen-warn: #f5c46b;
   --screen-grid: rgba(126, 226, 160, 0.10);
   --screen-land: rgba(126, 226, 160, 0.38);
+  --screen-obs: #f5c46b;
+  --shade-day: rgba(255, 255, 255, 0.08);
+  --shade-twi: rgba(150, 175, 255, 0.30);
+  --shade-dusk: rgba(0, 0, 0, 0.22);
+  --shade-night: rgba(0, 0, 0, 0.45);
+  --map-mark: #ffffff;
+  --map-halo: #0b100d;
+  --fo-lo: #d9620b;
+  --fo-hi: #fde68a;
+  --cmap: #08110c #0f3d24 #1f7a3a #6cc04a #e8e15a #fffbe0;
   --series-2: #60a5fa;
   --shadow: none;
   --pop: 0 6px 24px rgba(0, 0, 0, 0.5);
@@ -132,7 +167,7 @@ header.top {
 }
 .top-row { display: flex; align-items: stretch; gap: 18px; min-height: 58px; }
 .logo { display: flex; align-items: center; flex: none; padding: 6px 0; }
-.logo img { display: block; height: 62px; width: auto; }
+.logo img { display: block; height: 84px; width: auto; }
 footer .logo img { height: 44px; }
 .logo .logo-dark { display: none; }
 @media (prefers-color-scheme: dark) {
@@ -170,7 +205,7 @@ nav.main a.ext::after { content: "\2197"; margin-left: 4px; font-stretch: 100%; 
 @media (max-width: 760px) {
   .top-row { flex-wrap: wrap; gap: 0 8px; padding-top: 10px; }
   .logo { padding: 0 0 4px; }
-  .logo img { height: 52px; }
+  .logo img { height: 64px; }
   nav.main { order: 3; flex-basis: 100%; flex-wrap: wrap; overflow: visible; margin: 0 -9px; padding-bottom: 8px; }
   .top-row .spacer { flex: 1; }
 }
@@ -246,9 +281,9 @@ input:focus, select:focus, textarea:focus, button:focus-visible, a:focus-visible
   display: grid; gap: 4px;
 }
 .readout .row { display: flex; justify-content: space-between; gap: 12px; }
-.readout .k { color: color-mix(in srgb, var(--screen-ink) 65%, transparent); font-size: 0.8rem; }
+.readout .k { color: var(--screen-key); font-size: 0.8rem; }
 .readout .v { font-size: 1rem; font-variant-numeric: tabular-nums; text-align: right; }
-.readout .warn { color: #f5c46b; font-size: 0.8rem; }
+.readout .warn { color: var(--screen-warn); font-size: 0.8rem; }
 .model {
   font-size: 0.78rem; color: var(--ink-3); margin-top: 10px; line-height: 1.5;
 }
@@ -490,14 +525,14 @@ i.kp-fut { background: color-mix(in srgb, var(--accent) 18%, transparent); borde
 .map-wrap { position: relative; }
 .map-wrap canvas { display: block; width: 100%; aspect-ratio: 1400 / 900; }
 .map-wrap svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.map-st circle { stroke: #0b100d; stroke-width: 3; }
-.map-st.sel circle { stroke: #ffffff; stroke-width: 5; }
-.map-lbl { font: 700 26px var(--sans); fill: #f4f7f4; paint-order: stroke; stroke: #0b100d; stroke-width: 6px; }
-.map-tag { font: 700 22px var(--sans); fill: #ffffff; paint-order: stroke; stroke: #0b100d; stroke-width: 6px; }
-.map-obs path { stroke: #ffffff; stroke-width: 5; fill: none; }
-.map-path { fill: none; stroke: #ffffff; stroke-width: 3; stroke-dasharray: 12 8; opacity: 0.9; }
-.map-refl { fill: #0b100d; stroke: #ffffff; stroke-width: 3; }
-.map-dest path { fill: #ffffff; stroke: #0b100d; stroke-width: 3; }
+.map-st circle { stroke: var(--map-halo); stroke-width: 3; }
+.map-st.sel circle { stroke: var(--map-mark); stroke-width: 5; }
+.map-lbl { font: 700 26px var(--sans); fill: var(--map-mark); paint-order: stroke; stroke: var(--map-halo); stroke-width: 6px; }
+.map-tag { font: 700 22px var(--sans); fill: var(--map-mark); paint-order: stroke; stroke: var(--map-halo); stroke-width: 6px; }
+.map-obs path { stroke: var(--map-mark); stroke-width: 5; fill: none; }
+.map-path { fill: none; stroke: var(--map-mark); stroke-width: 3; stroke-dasharray: 12 8; opacity: 0.9; }
+.map-refl { fill: var(--map-halo); stroke: var(--map-mark); stroke-width: 3; }
+.map-dest path { fill: var(--map-mark); stroke: var(--map-halo); stroke-width: 3; }
 .map-key { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; margin-top: 8px; color: var(--ink-2); }
 .key-dot { display: inline-block; width: 12px; height: 12px; border-radius: var(--radius); margin-right: 5px; vertical-align: -2px; }
 .key-ramp { display: inline-block; width: 90px; height: 12px; border-radius: var(--radius); background: linear-gradient(90deg, var(--fo-lo), var(--fo-hi)); }
@@ -505,6 +540,8 @@ i.kp-fut { background: color-mix(in srgb, var(--accent) 18%, transparent); borde
 .key-sw.path { border: 0; border-top: 2px dashed var(--ink-2); height: 0; }
 .key-x { color: var(--ink); margin-right: 5px; }
 .key-group { display: inline-flex; align-items: center; gap: 6px; }
+.pass-date { color: var(--ink-3); margin-right: 0.75em; }
+@media (max-width: 640px) { .pass-date { display: block; margin: 0; white-space: nowrap; } }
 .st { white-space: nowrap; font: 0.82rem var(--sans); }
 .st-open { color: var(--accent); font-weight: 600; }
 .st-marg { color: var(--warn); }
@@ -520,6 +557,91 @@ i.kp-fut { background: color-mix(in srgb, var(--accent) 18%, transparent); borde
 .gloss-intro p { margin: 0 0 10px; color: var(--ink-2); max-width: 80ch; }
 .gloss-intro b { color: var(--ink); }
 
+/* Tools: one collapsible panel per calculator */
+.tools { display: grid; gap: 10px; }
+details.tool { background: var(--panel); border: 1px solid var(--rule); border-radius: var(--radius); }
+details.tool > summary {
+  list-style: none; cursor: pointer; display: flex; align-items: center; gap: 14px;
+  padding: 14px 18px; border-radius: var(--radius);
+}
+details.tool > summary::-webkit-details-marker { display: none; }
+details.tool > summary:hover { background: var(--panel-2); }
+details.tool > summary h2 { margin: 0; flex: 1; font-size: 1.02rem; }
+details.tool .chev {
+  width: 9px; height: 9px; flex: none; margin: 0 4px 4px 0;
+  border-right: 2px solid var(--ink-2); border-bottom: 2px solid var(--ink-2);
+  transform: rotate(45deg); transition: transform 0.15s;
+}
+details.tool[open] .chev { transform: rotate(-135deg); margin: 4px 4px 0 0; }
+details.tool[open] > summary { border-bottom: 1px solid var(--rule); border-radius: var(--radius) var(--radius) 0 0; }
+.tool-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px 28px; padding: 16px 18px 20px; }
+.tool-in .field:first-child { margin-top: 0; }
+.tool-out .readout { margin-top: 0; }
+.tool-model { grid-column: 1 / -1; display: grid; gap: 10px; border-top: 1px solid var(--rule); padding-top: 14px; }
+.tool-model .eqs { display: grid; gap: 4px; overflow-x: auto; padding: 4px 0; }
+.tool-model .eq { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 2px 0; margin: 3px 0; }
+.tool-model .eq math { font-size: 1.15em; }
+.tool-model .model { margin: 0; max-width: 90ch; font-size: 0.82rem; }
+.tool-model code.tex { font-size: 0.85rem; color: var(--ink-2); }
+@media (prefers-reduced-motion: reduce) { details.tool .chev { transition: none; } }
+@media (max-width: 700px) {
+  .tool-body { grid-template-columns: minmax(0, 1fr); }
+  details.tool > summary .label { display: none; }
+  .tool-model .eq math { font-size: 0.95em; }
+}
+
+/* Plotter */
+.pl-drop {
+  display: grid; gap: 6px; place-items: center; text-align: center; padding: 22px 16px; cursor: pointer;
+  border: 1.5px dashed var(--ink-3); border-radius: var(--radius); background: var(--bg);
+}
+.pl-drop:hover, .pl-drop.over { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 6%, var(--bg)); }
+.pl-drop input[type="file"] { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.pl-drop:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
+.pl-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 12px 0 0; }
+#pl-detect { margin-top: 12px; }
+.pl-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 0 20px; margin-top: 10px; }
+.pl-form .field { margin: 6px 0; }
+.field select.unit-sel { width: auto; }
+.pl-checks { display: flex; flex-direction: column; justify-content: flex-end; padding-bottom: 6px; }
+.check { display: flex; align-items: center; gap: 8px; font-size: 0.86rem; color: var(--ink-2); margin: 3px 0; cursor: pointer; }
+.check input { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; }
+.pl-ctl { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 14px; margin-bottom: 10px; }
+.pl-ctl label { display: grid; gap: 3px; font-size: 0.74rem; color: var(--ink-3); }
+.pl-ctl select, .pl-ctl input { width: auto; min-width: 7.5em; font-size: 0.86rem; padding: 4px 6px; color: var(--ink); }
+.pl-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 16px; }
+.pl-pair > * { min-width: 0; }
+canvas.pl { display: block; width: 100%; height: 240px; cursor: crosshair; touch-action: pan-y; }
+canvas.pl-sg { height: 340px; cursor: default; }
+canvas.pl-con { height: auto; aspect-ratio: 1; max-width: 460px; margin: 0 auto; cursor: default; }
+.pl-read { min-height: 1.4em; margin-top: 6px; font-size: 0.78rem; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+#pl-stats:empty { display: none; }
+@media (max-width: 640px) { canvas.pl { height: 200px; } canvas.pl-sg { height: 280px; } }
+
+/* WebSDR */
+.sdr-top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 20px; }
+.sdr-freq { display: grid; gap: 4px; }
+.sdr-freq label { font-size: 0.84rem; font-weight: 500; color: var(--ink-2); }
+.sdr-freq-row { display: flex; align-items: center; gap: 8px; }
+.sdr-freq input { width: 11ch; font-size: 1.6rem; font-weight: 700; padding: 4px 10px; font-variant-numeric: tabular-nums; }
+.sdr-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.sdr-form { margin-top: 14px; }
+.sdr-form input[type="range"] { accent-color: var(--accent); padding: 0; background: none; border: 0; }
+#sdr-msg { margin-top: 12px; }
+.sdr-recbtn.on { background: var(--bad); border-color: var(--bad); color: #fff; }
+.sdr-recinfo { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 0.86rem; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.sdr-recinfo[hidden] { display: none; }
+.sdr-dot { width: 10px; height: 10px; border-radius: var(--radius); background: var(--bad); animation: sdr-blink 1.2s steps(2, start) infinite; }
+@keyframes sdr-blink { to { visibility: hidden; } }
+@media (prefers-reduced-motion: reduce) { .sdr-dot { animation: none; } }
+#sdr-msg.sdr-info { border-left-color: var(--accent); }
+.sdr-kv { margin-top: 12px; max-width: 520px; }
+.sdr-kv:empty { display: none; }
+canvas.sdr-spec { display: block; width: 100%; height: 200px; cursor: crosshair; }
+canvas.sdr-wf { display: block; width: 100%; height: 320px; cursor: crosshair; }
+.sdr-notes { margin: 0; padding-left: 1.2em; color: var(--ink-2); display: grid; gap: 4px; }
+@media (max-width: 640px) { canvas.sdr-spec { height: 160px; } canvas.sdr-wf { height: 240px; } .sdr-freq input { width: 100%; } .sdr-freq { flex: 1; } }
+
 footer.bottom { border-top: 1px solid var(--rule-strong); padding: 22px 0 36px; font-size: 0.82rem; color: var(--ink-3); }
 footer.bottom .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
 </style>
@@ -529,12 +651,13 @@ footer.bottom .wrap { display: flex; flex-wrap: wrap; justify-content: space-bet
 <header class="top">
   <div class="wrap top-row">
     <a class="logo" href="#blog" aria-label="frandomnoise home">
-      <img class="logo-light" src="img/brand/logo-light.svg" alt="frandomnoise" width="150" height="62">
-      <img class="logo-dark" src="img/brand/logo-dark.svg" alt="frandomnoise" width="150" height="62">
+      <img class="logo-light" src="img/brand/logo-light.svg" alt="frandomnoise" width="203" height="84">
+      <img class="logo-dark" src="img/brand/logo-dark.svg" alt="frandomnoise" width="203" height="84">
     </a>
     <nav class="main" aria-label="Sections">
       <a href="#blog" data-route="blog">Blog</a>
-      <a href="#calculators" data-route="calculators">RF Calculators</a>
+      <a href="#tools" data-route="tools">Tools</a>
+      <a href="#plotter" data-route="plotter">Plotter</a>
       <a href="#freqdb" data-route="freqdb">Frequency DB</a>
       <a href="#satellites" data-route="satellites">Satellites</a>
       <a href="#propagation" data-route="propagation">Propagation</a>
@@ -617,7 +740,9 @@ async function fetchJSON(url) {
     else delete document.documentElement.dataset.theme;
     try { next ? localStorage.setItem('fn-theme', next) : localStorage.removeItem('fn-theme'); } catch (e) {}
     label();
+    window.dispatchEvent(new Event('fn-theme'));   // canvases redraw with the new colours
   });
+  try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => window.dispatchEvent(new Event('fn-theme'))); } catch (e) {}
   label();
 })();
 
@@ -626,6 +751,8 @@ async function fetchJSON(url) {
    ============================================================ */
 const routes = {};
 let cleanup = null;
+
+const ROUTE_ALIASES = { calculators: 'tools' };   // old links keep working
 
 function route(name, render) { routes[name] = render; }
 
@@ -636,6 +763,7 @@ async function navigate() {
   const params = new URLSearchParams(qi < 0 ? '' : raw.slice(qi + 1));
   let name = hash, param = null;
   if (hash.startsWith('post-')) { name = 'post'; param = hash.slice(5); }
+  if (ROUTE_ALIASES[name]) { name = ROUTE_ALIASES[name]; history.replaceState(null, '', '#' + name); }
   const render = routes[name] || routes.notfound;
   if (cleanup) { try { cleanup(); } catch (e) {} cleanup = null; }
   document.querySelectorAll('nav.main a[data-route]').forEach(a => {
@@ -719,7 +847,7 @@ route('post', async (view, slug) => {
 });
 
 /* ============================================================
-   RF Calculators
+   Tools (RF calculators)
    Each calculator: inputs -> compute() -> rows [{k, v, warn?}]
    ============================================================ */
 const calculators = [
@@ -738,7 +866,11 @@ const calculators = [
         { k: 'λ', v: fmtSI(lambda, 'm') },
       ];
     },
-    model: '<b>ITU-R P.525-4</b>: L<sub>bf</sub> = 32.45 + 20·log f<sub>MHz</sub> + 20·log d<sub>km</sub> (isotropic antennas). Valid only in the far field and for an unobstructed path. No atmospheric, multipath or diffraction losses.',
+    tex: [
+      String.raw`L_{bf} = 32.45 \allowbreak + 20\log_{10} f_{\mathrm{MHz}} \allowbreak + 20\log_{10} d_{\mathrm{km}}`,
+      String.raw`\lambda = \frac{c}{f}`,
+    ],
+    notes: '<b>ITU-R P.525-4</b>, isotropic antennas. Valid only in the far field and for an unobstructed path. No atmospheric, multipath or diffraction losses.',
   },
   {
     id: 'noise',
@@ -760,7 +892,13 @@ const calculators = [
         { k: 'T_e of receiver', v: `${fmt(Te, 1)} K` },
       ];
     },
-    model: '<b>Johnson-Nyquist</b>: N = 10·log(kT<sub>0</sub>B) + NF, with T<sub>0</sub> = 290 K (IEEE standard reference). Assumes the antenna noise temperature equals T<sub>0</sub>. At HF the external (galactic/man-made) noise usually dominates, see <b>ITU-R P.372</b>. B is the equivalent noise bandwidth, not the -3 dB bandwidth.',
+    tex: [
+      String.raw`kT_0 = 10\log_{10}\frac{k\,T_0}{1\,\mathrm{mW/Hz}}`,
+      String.raw`N = kT_0 + 10\log_{10} B + \mathrm{NF}`,
+      String.raw`S = N + \mathrm{SNR}`,
+      String.raw`T_e = T_0\left(10^{\mathrm{NF}/10} - 1\right)`,
+    ],
+    notes: '<b>Johnson-Nyquist</b> thermal noise, k is the Boltzmann constant and T<sub>0</sub> = 290 K (IEEE standard reference). Assumes the antenna noise temperature equals T<sub>0</sub>. At HF the external (galactic/man-made) noise usually dominates, see <b>ITU-R P.372</b>. B is the equivalent noise bandwidth, not the -3 dB bandwidth.',
   },
   {
     id: 'friis-nf',
@@ -782,7 +920,15 @@ const calculators = [
         { k: 'T_e total', v: `${fmt(290 * (F - 1), 1)} K` },
       ];
     },
-    model: '<b>Friis (1944)</b>: F = F<sub>1</sub> + (F<sub>2</sub>-1)/G<sub>1</sub> + (F<sub>3</sub>-1)/(G<sub>1</sub>G<sub>2</sub>). Available power gains, matched interfaces. For a passive lossy stage at 290 K, NF = loss.',
+    tex: [
+      String.raw`F_i = 10^{\mathrm{NF}_i/10}`,
+      String.raw`G_i = 10^{G_{i,\mathrm{dB}}/10}`,
+      String.raw`F = F_1 + \frac{F_2 - 1}{G_1} \allowbreak + \frac{F_3 - 1}{G_1 G_2}`,
+      String.raw`\mathrm{NF} = 10\log_{10} F`,
+      String.raw`G_{\mathrm{dB}} = G_{1,\mathrm{dB}} \allowbreak + G_{2,\mathrm{dB}} + G_{3,\mathrm{dB}}`,
+      String.raw`T_e = 290\,\mathrm{K}\,(F - 1)`,
+    ],
+    notes: '<b>Friis (1944)</b>. Available power gains, matched interfaces. For a passive lossy stage at 290 K, NF = loss.',
   },
   {
     id: 'power',
@@ -802,7 +948,14 @@ const calculators = [
         { k: 'V_pp (sine)', v: fmtSI(V * 2 * Math.SQRT2, 'V') },
       ];
     },
-    model: 'P = V<sub>rms</sub>²/R. dBµV = dBm + 10·log(R·10<sup>9</sup>) → +107 dB at 50 Ω. (-73 dBm ≈ S9 on HF per IARU Region 1 Technical Recommendation R.1.)',
+    tex: [
+      String.raw`P = 10^{(P_{\mathrm{dBm}} - 30)/10}\,\mathrm{W}`,
+      String.raw`P_{\mathrm{dBW}} = P_{\mathrm{dBm}} - 30`,
+      String.raw`V_{\mathrm{rms}} = \sqrt{P R}`,
+      String.raw`U_{\mathrm{dB}\mu\mathrm{V}} = 20\log_{10}\frac{V_{\mathrm{rms}}}{1\,\mu\mathrm{V}}`,
+      String.raw`V_{\mathrm{pp}} = 2\sqrt{2}\,V_{\mathrm{rms}}`,
+    ],
+    notes: 'R is the impedance. At 50 Ω, dBµV = dBm + 107 dB. -73 dBm ≈ S9 on HF per IARU Region 1 Technical Recommendation R.1.',
   },
   {
     id: 'vswr',
@@ -818,7 +971,13 @@ const calculators = [
         { k: 'Reflected power', v: `${fmt(100 * g * g)} %` },
       ];
     },
-    model: '|Γ| = (S-1)/(S+1), RL = -20·log|Γ|, ML = -10·log(1-|Γ|²). Lossless line. Line loss improves the VSWR seen at the transmitter.',
+    tex: [
+      String.raw`{|\Gamma|} = \frac{S - 1}{S + 1}`,
+      String.raw`\mathrm{RL} = -20\log_{10}{|\Gamma|}`,
+      String.raw`\mathrm{ML} = -10\log_{10}\left(1 - {|\Gamma|}^2\right)`,
+      String.raw`\frac{P_{\mathrm{refl}}}{P_{\mathrm{fwd}}} = {|\Gamma|}^2`,
+    ],
+    notes: 'S is the VSWR. Lossless line. Line loss improves the VSWR seen at the transmitter.',
   },
   {
     id: 'wave',
@@ -835,7 +994,12 @@ const calculators = [
         { k: 'λ/4 × k', v: fmtSI(l / 4 * vf, 'm') },
       ];
     },
-    model: 'λ = c/f. The end-effect shortening factor k ≈ 0.95-0.98 for wire dipoles depends on the length/diameter ratio, trim on the antenna. For coax stubs use the cable velocity factor instead.',
+    tex: [
+      String.raw`\lambda = \frac{c}{f}`,
+      String.raw`l_{\lambda/2} = k\,\frac{\lambda}{2}`,
+      String.raw`l_{\lambda/4} = k\,\frac{\lambda}{4}`,
+    ],
+    notes: 'The end-effect shortening factor k ≈ 0.95-0.98 for wire dipoles depends on the length/diameter ratio, trim on the antenna. For coax stubs use the cable velocity factor instead.',
   },
   {
     id: 'hata',
@@ -882,7 +1046,17 @@ const calculators = [
         ...warns.map(w => ({ k: 'Out of range', v: w, warn: true })),
       ];
     },
-    model: '<b>Hata (1980)</b>, empirical fit to Okumura: 150-1500 MHz, h<sub>b</sub> 30-200 m, h<sub>m</sub> 1-10 m, d 1-20 km. Large-city a(h<sub>m</sub>) uses the f ≤ 200 MHz form below 300 MHz here. <b>COST-231 Hata</b> (COST Action 231 final report, 1999): 1500-2000 MHz, same h/d ranges, C<sub>m</sub> = 0/3 dB. Median loss only, base antenna above surrounding rooftops. No terrain, no location variability.',
+    tex: [
+      String.raw`L = 69.55 + 26.16\log f \allowbreak - 13.82\log h_b \allowbreak - a(h_m) \allowbreak + (44.9 - 6.55\log h_b)\log d`,
+      String.raw`a(h_m) = (1.1\log f - 0.7)\,h_m \allowbreak - (1.56\log f - 0.8) \allowbreak \text{(small\ or\ medium\ city)}`,
+      String.raw`a(h_m) = 8.29\left(\log 1.54\,h_m\right)^2 - 1.1 \allowbreak \text{(large\ city,\ } f \le 300\,\mathrm{MHz}\text{)}`,
+      String.raw`a(h_m) = 3.2\left(\log 11.75\,h_m\right)^2 - 4.97 \allowbreak \text{(large\ city,\ } f > 300\,\mathrm{MHz}\text{)}`,
+      String.raw`L_{\mathrm{suburban}} = L \allowbreak - 2\left(\log\frac{f}{28}\right)^2 - 5.4`,
+      String.raw`L_{\mathrm{open}} = L - 4.78\left(\log f\right)^2 \allowbreak + 18.33\log f - 40.94`,
+      String.raw`L_{\mathrm{COST}} = 46.3 + 33.9\log f \allowbreak - 13.82\log h_b \allowbreak - a(h_m) \allowbreak + (44.9 - 6.55\log h_b)\log d \allowbreak + C_m`,
+      String.raw`\Delta L = L - L_{bf}`,
+    ],
+    notes: '<b>Hata (1980)</b>, empirical fit to Okumura: 150-1500 MHz, h<sub>b</sub> 30-200 m, h<sub>m</sub> 1-10 m, d 1-20 km. Large-city a(h<sub>m</sub>) uses the f ≤ 200 MHz form below 300 MHz here. <b>COST-231 Hata</b> (COST Action 231 final report, 1999): 1500-2000 MHz, same h/d ranges, C<sub>m</sub> = 0 dB for a medium city and 3 dB for a metropolitan centre. f in MHz, heights in m, d in km, log is base 10. ΔL is the excess over free space. Median loss only, base antenna above surrounding rooftops. No terrain, no location variability.',
   },
   {
     id: 'link',
@@ -909,7 +1083,14 @@ const calculators = [
         { k: 'SNR', v: `${fmt(pr - N)} dB` },
       ];
     },
-    model: 'Friis transmission equation with ITU-R P.525 free-space loss and a T<sub>0</sub> = 290 K noise floor. Add polarisation mismatch, pointing and atmospheric losses into “other losses”.',
+    tex: [
+      String.raw`\mathrm{EIRP} = P_t + G_t`,
+      String.raw`L_{bf} = 32.45 \allowbreak + 20\log_{10} f_{\mathrm{MHz}} \allowbreak + 20\log_{10} d_{\mathrm{km}}`,
+      String.raw`P_r = P_t + G_t + G_r \allowbreak - L_{bf} - L_o`,
+      String.raw`N = 10\log_{10}\frac{k\,T_0}{1\,\mathrm{mW/Hz}} \allowbreak + 10\log_{10} B + \mathrm{NF}`,
+      String.raw`\mathrm{SNR} = P_r - N`,
+    ],
+    notes: 'Friis transmission equation with ITU-R P.525 free-space loss and a T<sub>0</sub> = 290 K noise floor. L<sub>o</sub> is “other losses”: add polarisation mismatch, pointing and atmospheric losses there.',
   },
   {
     id: 'doppler',
@@ -925,30 +1106,54 @@ const calculators = [
         { k: 'Received', v: `${fmt(f + df / 1e6, 6)} MHz` },
       ];
     },
-    model: 'First-order (non-relativistic) Doppler: Δf = -f·ṙ/c. Error is O((v/c)²), negligible for LEO (≈5×10<sup>-10</sup>).',
+    tex: [
+      String.raw`\Delta f = -f\,\frac{v_r}{c}`,
+      String.raw`f_{\mathrm{rx}} = f + \Delta f`,
+    ],
+    notes: 'First-order (non-relativistic) Doppler. v<sub>r</sub> is the range rate, negative while approaching. Error is O((v/c)²), negligible for LEO (≈5×10<sup>-10</sup>).',
   },
 ];
 
-route('calculators', view => {
-  document.title = 'RF Calculators - frandomnoise';
-  view.innerHTML = `<div class="page-head"><h1>RF Calculators</h1>
-    <p>Each calculator states the model it implements and where it stops being valid.</p></div>
-    <div class="grid grid-2" id="calcs"></div>`;
+route('tools', async view => {
+  document.title = 'Tools - frandomnoise';
+  view.innerHTML = `<div class="page-head"><h1>Tools</h1>
+    <p>Calculators for everyday RF work. Open one to enter values and see the model and formulas it uses, and where they stop being valid.</p></div>
+    <div class="tools" id="calcs"></div>`;
+  // Same LaTeX to MathML converter the blog uses at build time (copied to js/ by the build).
+  let tex = null;
+  try { tex = (await import('./js/tex2mathml.js')).texToMathML; } catch (e) {}
+  // A formula may mark break points with \allowbreak: each piece is its own <math>, kept on
+  // one line when there is room and wrapped at those points on narrow screens.
+  const eq = t => {
+    if (tex) try {
+      // A piece that starts with + or - gets an empty {} before it, so the sign keeps its binary-operator spacing.
+      const parts = t.split('\\allowbreak').map((p, i) => tex((i && /^[+-]/.test(p.trim()) ? '{}' : '') + p.trim(), false)
+        .replace('<math', '<math displaystyle="true"'));
+      return `<div class="eq">${parts.join('')}</div>`;
+    } catch (e) {}
+    return `<code class="tex">${h(t.replaceAll('\\allowbreak ', ''))}</code>`;
+  };
   const root = $('#calcs');
   for (const c of calculators) {
     const saved = store(`fn-calc-${c.id}`) || {};
-    const el = document.createElement('section');
-    el.className = 'panel';
-    el.innerHTML = `<div class="panel-head"><h2>${h(c.title)}</h2><span class="label">${h(c.id)}</span></div>
-      ${c.inputs.map(i => {
-        const val = saved[i.id] ?? i.value;
-        const ctl = i.type === 'select'
-          ? `<select id="${c.id}-${i.id}" data-k="${i.id}">${i.options.map(([v, t]) => `<option value="${v}"${v === val ? ' selected' : ''}>${h(t)}</option>`).join('')}</select>`
-          : `<input type="number" step="any" id="${c.id}-${i.id}" data-k="${i.id}" value="${val}">`;
-        return `<div class="field"><label for="${c.id}-${i.id}">${h(i.label)}</label>${ctl}<span class="unit">${h(i.unit || '')}</span></div>`;
-      }).join('')}
-      <div class="screen readout" aria-live="polite"></div>
-      <div class="model">${c.model}</div>`;
+    const el = document.createElement('details');
+    el.className = 'tool';
+    el.innerHTML = `<summary><h2>${h(c.title)}</h2><span class="label">${h(c.id)}</span><span class="chev" aria-hidden="true"></span></summary>
+      <div class="tool-body">
+        <div class="tool-in">${c.inputs.map(i => {
+          const val = saved[i.id] ?? i.value;
+          const ctl = i.type === 'select'
+            ? `<select id="${c.id}-${i.id}" data-k="${i.id}">${i.options.map(([v, t]) => `<option value="${v}"${v === val ? ' selected' : ''}>${h(t)}</option>`).join('')}</select>`
+            : `<input type="number" step="any" id="${c.id}-${i.id}" data-k="${i.id}" value="${val}">`;
+          return `<div class="field"><label for="${c.id}-${i.id}">${h(i.label)}</label>${ctl}<span class="unit">${h(i.unit || '')}</span></div>`;
+        }).join('')}</div>
+        <div class="tool-out"><div class="screen readout" aria-live="polite"></div></div>
+        <div class="tool-model">
+          <div class="label">Model and formulas</div>
+          <div class="eqs">${c.tex.map(eq).join('')}</div>
+          <p class="model">${c.notes}</p>
+        </div>
+      </div>`;
     root.appendChild(el);
     const out = $('.readout', el);
     const run = () => {
@@ -2406,7 +2611,7 @@ route('satellites', async (view, _, params) => {
     for (let lat = -90; lat <= 90; lat += 30) { const y = (90 - lat) / 180 * H; ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
     // observer
     const [ox, oy] = P(obs.lat, obs.lon);
-    ctx.strokeStyle = '#f5c46b'; ctx.lineWidth = 2;
+    ctx.strokeStyle = s.getPropertyValue('--screen-obs').trim(); ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(ox - 10, oy); ctx.lineTo(ox + 10, oy); ctx.moveTo(ox, oy - 10); ctx.lineTo(ox, oy + 10); ctx.stroke();
     if (!cur || !st) return;
     if (!track || Math.abs(now - track.t0) > 30e3) buildTrack(now);
@@ -2443,7 +2648,7 @@ route('satellites', async (view, _, params) => {
     tb.innerHTML = passes.map(p => p.always
       ? `<tr><td colspan="6">Above ${fmt(minEl, 0)}° for the whole 24 h window (geostationary or near).</td></tr>`
       : `<tr>
-        <td class="freq" data-label="AOS (UTC)">${p.partial ? 'in progress' : utc(p.aos)}</td>
+        <td class="freq" data-label="AOS (UTC)">${p.partial ? 'in progress' : `<span class="pass-date">${utc(p.aos).slice(0, 5)}</span>${utc(p.aos, false)}`}</td>
         <td class="freq" data-label="Max el">${p.maxEl === null ? '-' : fmt(p.maxEl, 1) + '°'}</td>
         <td class="freq" data-label="TCA">${p.tca ? utc(p.tca, false) : '-'}</td>
         <td class="freq" data-label="LOS">${p.los ? utc(p.los, false) : '-'}</td>
@@ -2915,11 +3120,21 @@ route('propagation', async view => {
   if (!(foMax - foMin >= 1)) { const c = (foMin + foMax) / 2 || 5; foMin = c - 0.5; foMax = c + 0.5; }
   const foColor = f => { const u = Math.min(Math.max((f - foMin) / (foMax - foMin), 0), 1); return `color-mix(in oklab, var(--fo-hi) ${Math.round(u * 100)}%, var(--fo-lo))`; };
   // Sun shading over the dark map, shared by the canvas and the legend swatches.
-  const SHADE = { day: 'rgba(255, 255, 255, 0.08)', twi: 'rgba(150, 175, 255, 0.30)', dusk: 'rgba(0, 0, 0, 0.22)', night: 'rgba(0, 0, 0, 0.45)' };
+  const SHADE = { day: 'var(--shade-day)', twi: 'var(--shade-twi)', dusk: 'var(--shade-dusk)', night: 'var(--shade-night)' };
+  let lastPath;   // redrawn with the new colours when the theme changes
+
+  const onTheme = () => {
+    if (!document.getElementById('pmap')) { window.removeEventListener('fn-theme', onTheme); return; }
+    if (lastPath !== undefined) drawMap(lastPath);
+  };
+  window.addEventListener('fn-theme', onTheme);
 
   function drawMap(path) {
     const cv = $('#pmap'), ctx = cv.getContext('2d'), s = getComputedStyle(document.documentElement);
     const now = Date.now(), ss = subsolar(now);
+    lastPath = path;
+    const shade = k => s.getPropertyValue(`--shade-${k}`).trim();
+    const SH = { day: shade('day'), twi: shade('twi'), dusk: shade('dusk'), night: shade('night') };
     ctx.fillStyle = s.getPropertyValue('--screen').trim();
     ctx.fillRect(0, 0, MAP.W, MAP.H);
     // day / twilight / night, per 10 px cell
@@ -2929,7 +3144,7 @@ route('propagation', async view => {
       for (let px = 0; px < MAP.W; px += cell) {
         const lon = MAP.lon0 + (px + cell / 2) / MAP.W * (MAP.lon1 - MAP.lon0);
         const el = sunElevation(ss, lat, lon);
-        ctx.fillStyle = el > 0 ? SHADE.day : el > -6 ? SHADE.twi : el > -12 ? SHADE.dusk : SHADE.night;
+        ctx.fillStyle = el > 0 ? SH.day : el > -6 ? SH.twi : el > -12 ? SH.dusk : SH.night;
         ctx.fillRect(px, py, cell, cell);
       }
     }
@@ -3110,51 +3325,1651 @@ const PROP_GLOSSARY = `
 </section>`;
 
 /* ============================================================
-   WebSDR - RTL2832U over WebUSB (pending #3)
-   Plan: WebUSB driver (RTL2832U + R820T2 tuner) -> Web Worker DSP
-   (FFT, WFM/NFM/AM/SSB) -> AudioWorklet output.
+   WebSDR - RTL2832U over WebUSB
+   Driver: a port of the register sequences in librtlsdr (osmocom,
+   GPL) for the RTL2832U demodulator and the Rafael Micro R820T,
+   R820T2, R860 and R828D tuners. DSP runs in a Web Worker, audio
+   plays through an AudioWorklet. Nothing leaves the browser.
    ============================================================ */
 const RTL_FILTERS = [
   { vendorId: 0x0bda, productId: 0x2838 }, // RTL2838 (generic DVB-T dongles, RTL-SDR Blog)
   { vendorId: 0x0bda, productId: 0x2832 },
 ];
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+// RTL2832U register blocks and the USB / system registers used here.
+const RTL_BLK = { DEMOD: 0, USB: 1, SYS: 2, IIC: 6 };
+const RTL_XTAL = 28800000;
+const R82XX_IF = 3570000;
+const R82XX_INIT = [
+  0x83, 0x32, 0x75,             // 05 to 07
+  0xc0, 0x40, 0xd6, 0x6c,       // 08 to 0b
+  0xf5, 0x63, 0x75, 0x68,       // 0c to 0f
+  0x6c, 0x83, 0x80, 0x00,       // 10 to 13
+  0x0f, 0x00, 0xc0, 0x30,       // 14 to 17
+  0x48, 0xcc, 0x60, 0x00,       // 18 to 1b
+  0x54, 0xae, 0x4a, 0xc0,       // 1c to 1f
+];
+// [MHz from, open_d, rf_mux_ploy, tf_c, xtal_cap20p, xtal_cap10p, xtal_cap0p]
+const R82XX_RANGES = [
+  [0, 0x08, 0x02, 0xdf, 0x02, 0x01, 0x00], [50, 0x08, 0x02, 0xbe, 0x02, 0x01, 0x00], [55, 0x08, 0x02, 0x8b, 0x02, 0x01, 0x00],
+  [60, 0x08, 0x02, 0x7b, 0x02, 0x01, 0x00], [65, 0x08, 0x02, 0x69, 0x02, 0x01, 0x00], [70, 0x08, 0x02, 0x58, 0x02, 0x01, 0x00],
+  [75, 0x00, 0x02, 0x44, 0x02, 0x01, 0x00], [80, 0x00, 0x02, 0x44, 0x02, 0x01, 0x00], [90, 0x00, 0x02, 0x34, 0x01, 0x01, 0x00],
+  [100, 0x00, 0x02, 0x34, 0x01, 0x01, 0x00], [110, 0x00, 0x02, 0x24, 0x01, 0x01, 0x00], [120, 0x00, 0x02, 0x24, 0x01, 0x01, 0x00],
+  [140, 0x00, 0x02, 0x14, 0x01, 0x01, 0x00], [180, 0x00, 0x02, 0x13, 0x00, 0x00, 0x00], [220, 0x00, 0x02, 0x13, 0x00, 0x00, 0x00],
+  [250, 0x00, 0x02, 0x11, 0x00, 0x00, 0x00], [280, 0x00, 0x02, 0x00, 0x00, 0x00, 0x00], [310, 0x00, 0x41, 0x00, 0x00, 0x00, 0x00],
+  [450, 0x00, 0x41, 0x00, 0x00, 0x00, 0x00], [588, 0x00, 0x40, 0x00, 0x00, 0x00, 0x00], [650, 0x00, 0x40, 0x00, 0x00, 0x00, 0x00],
+];
+// Tuner gain table in tenths of dB, and the LNA / mixer steps that build it.
+const R82XX_GAINS = [0, 9, 14, 27, 37, 77, 87, 125, 144, 157, 166, 197, 207, 229, 254, 280, 297, 328, 338, 364, 372, 386, 402, 421, 434, 439, 445, 480, 496];
+const R82XX_LNA_STEPS = [0, 9, 13, 40, 38, 13, 31, 22, 26, 31, 26, 14, 19, 5, 35, 13];
+const R82XX_MIX_STEPS = [0, 5, 10, 10, 19, 9, 10, 25, 17, 10, 8, 16, 13, 6, 3, -8];
+const bitrev8 = b => { let r = 0; for (let i = 0; i < 8; i++) r |= ((b >> i) & 1) << (7 - i); return r; };
+
+class RtlSdr {
+  constructor(dev) { this.dev = dev; this.ppm = 0; this.direct = 0; this.tuner = null; }
+
+  // ---- raw USB access (vendor control transfers, as in librtlsdr)
+  async ctlOut(value, index, bytes) {
+    const r = await this.dev.controlTransferOut({ requestType: 'vendor', recipient: 'device', request: 0, value, index }, new Uint8Array(bytes));
+    if (r.status !== 'ok') throw new Error(`USB write failed (${r.status})`);
+  }
+  async ctlIn(value, index, len) {
+    const r = await this.dev.controlTransferIn({ requestType: 'vendor', recipient: 'device', request: 0, value, index }, len);
+    if (r.status !== 'ok') throw new Error(`USB read failed (${r.status})`);
+    return new Uint8Array(r.data.buffer, r.data.byteOffset, r.data.byteLength);
+  }
+  writeReg(block, addr, val, len) { return this.ctlOut(addr, (block << 8) | 0x10, len === 1 ? [val & 0xff] : [(val >> 8) & 0xff, val & 0xff]); }
+  async demodWrite(page, addr, val, len = 1) {
+    await this.ctlOut((addr << 8) | 0x20, 0x10 | page, len === 1 ? [val & 0xff] : [(val >> 8) & 0xff, val & 0xff]);
+    await this.ctlIn((0x01 << 8) | 0x20, 0x0a, 1);   // dummy read, as librtlsdr does
+  }
+  i2cWrite(addr, bytes) { return this.ctlOut(addr, (RTL_BLK.IIC << 8) | 0x10, bytes); }
+  i2cRead(addr, len) { return this.ctlIn(addr, RTL_BLK.IIC << 8, len); }
+  repeater(on) { return this.demodWrite(1, 0x01, on ? 0x18 : 0x10); }
+
+  async open() {
+    const d = this.dev;
+    await d.open();
+    if (d.configuration === null) await d.selectConfiguration(1);
+    try { await d.claimInterface(0); }
+    catch (e) { throw new Error('Could not claim the USB interface. Another program or the dvb_usb_rtl28xxu kernel driver is using the dongle.'); }
+    await this.initBaseband();
+    await this.repeater(true);
+    for (const [addr, chip, xtal] of [[0x34, 'R820T', RTL_XTAL], [0x74, 'R828D', 16000000]]) {
+      try {
+        await this.i2cWrite(addr, [0x00]);
+        const v = await this.i2cRead(addr, 1);
+        if (v[0] === 0x69) { this.tuner = new R82xx(this, addr, chip, xtal); break; }
+      } catch (e) { /* no tuner at this address */ }
+    }
+    if (!this.tuner) { await this.repeater(false); throw new Error('Tuner not supported. This driver handles the R820T, R820T2, R860 and R828D tuners.'); }
+    await this.demodWrite(1, 0xb1, 0x1a);   // disable Zero-IF mode
+    await this.demodWrite(0, 0x08, 0x4d);   // only enable the In-phase ADC input
+    await this.setIfFreq(R82XX_IF);
+    await this.demodWrite(1, 0x15, 0x01);   // enable spectrum inversion
+    await this.tuner.init();
+    await this.repeater(false);
+  }
+
+  async initBaseband() {
+    await this.writeReg(RTL_BLK.USB, 0x2000, 0x09, 1);      // USB_SYSCTL
+    await this.writeReg(RTL_BLK.USB, 0x2158, 0x0002, 2);    // USB_EPA_MAXPKT
+    await this.writeReg(RTL_BLK.USB, 0x2148, 0x1002, 2);    // USB_EPA_CTL
+    await this.writeReg(RTL_BLK.SYS, 0x300b, 0x22, 1);      // DEMOD_CTL_1
+    await this.writeReg(RTL_BLK.SYS, 0x3000, 0xe8, 1);      // DEMOD_CTL: power on
+    await this.demodWrite(1, 0x01, 0x14);                   // reset demod
+    await this.demodWrite(1, 0x01, 0x10);
+    await this.demodWrite(1, 0x15, 0x00);                   // no spectrum inversion, no adjacent channel rejection
+    await this.demodWrite(1, 0x16, 0x0000, 2);
+    for (let i = 0; i < 6; i++) await this.demodWrite(1, 0x16 + i, 0x00);   // clear DDC shift and IF frequency
+    // Default FIR: 8 coefficients of 8 bits, then 8 of 12 bits packed in 12 bytes.
+    const c = [-54, -36, -41, -40, -32, -14, 14, 53, 101, 156, 215, 273, 327, 372, 404, 421], fir = [];
+    for (let i = 0; i < 8; i++) fir.push(c[i] & 0xff);
+    for (let i = 0; i < 8; i += 2) { const a = c[8 + i], b = c[9 + i]; fir.push((a >> 4) & 0xff, ((a << 4) | ((b >> 8) & 0x0f)) & 0xff, b & 0xff); }
+    for (let i = 0; i < fir.length; i++) await this.demodWrite(1, 0x1c + i, fir[i]);
+    await this.demodWrite(0, 0x19, 0x05);   // SDR mode, digital AGC off
+    await this.demodWrite(1, 0x93, 0xf0);   // FSM state-holding registers
+    await this.demodWrite(1, 0x94, 0x0f);
+    await this.demodWrite(1, 0x11, 0x00);   // disable DAGC
+    await this.demodWrite(1, 0x04, 0x00);   // disable RF and IF AGC loops
+    await this.demodWrite(0, 0x61, 0x60);   // disable PID filter
+    await this.demodWrite(0, 0x06, 0x80);   // default ADC I/Q datapath
+    await this.demodWrite(1, 0xb1, 0x1b);   // Zero-IF, DC cancellation, IQ compensation
+    await this.demodWrite(0, 0x0d, 0x83);   // no 4.096 MHz clock output
+  }
+
+  async setIfFreq(freq) {
+    const v = -Math.floor(freq * 4194304 / (RTL_XTAL * (1 + this.ppm / 1e6)));
+    await this.demodWrite(1, 0x19, (v >> 16) & 0x3f);
+    await this.demodWrite(1, 0x1a, (v >> 8) & 0xff);
+    await this.demodWrite(1, 0x1b, v & 0xff);
+  }
+
+  async setSampleRate(rate) {
+    let ratio = Math.floor(RTL_XTAL * 4194304 / rate);
+    ratio &= 0x0ffffffc;
+    this.rate = RTL_XTAL * 4194304 / ratio;
+    await this.demodWrite(1, 0x9f, (ratio >>> 16) & 0xffff, 2);
+    await this.demodWrite(1, 0xa1, ratio & 0xffff, 2);
+    const offs = Math.round(-this.ppm * 16777216 / 1e6);   // sample clock correction
+    await this.demodWrite(1, 0x3f, offs & 0xff);
+    await this.demodWrite(1, 0x3e, (offs >> 8) & 0x3f);
+    await this.demodWrite(1, 0x01, 0x14);
+    await this.demodWrite(1, 0x01, 0x10);
+    return this.rate;
+  }
+
+  async setCenter(freq) {
+    this.freq = freq;
+    if (this.direct) return this.setIfFreq(freq);
+    await this.repeater(true);
+    try { await this.tuner.setFreq(freq); } finally { await this.repeater(false); }
+  }
+
+  async setGain(tenthsDb) {   // null = tuner AGC
+    await this.repeater(true);
+    try { await this.tuner.setGain(tenthsDb); } finally { await this.repeater(false); }
+  }
+
+  async setRtlAgc(on) { await this.demodWrite(0, 0x19, on ? 0x25 : 0x05); }
+
+  // Direct sampling of the Q branch (HF on RTL-SDR Blog V3 and similar). Leaving it re-opens the tuner path.
+  async setDirect(on) {
+    if (on) {
+      await this.demodWrite(1, 0xb1, 0x1a);
+      await this.demodWrite(1, 0x15, 0x00);
+      await this.demodWrite(0, 0x08, 0x4d);
+      await this.demodWrite(0, 0x06, 0x90);
+      this.direct = 2;
+    } else {
+      this.direct = 0;
+      await this.demodWrite(0, 0x06, 0x80);
+      await this.demodWrite(1, 0xb1, 0x1a);
+      await this.demodWrite(0, 0x08, 0x4d);
+      await this.setIfFreq(R82XX_IF);
+      await this.demodWrite(1, 0x15, 0x01);
+    }
+  }
+
+  async resetBuffer() {
+    await this.writeReg(RTL_BLK.USB, 0x2148, 0x1002, 2);
+    await this.writeReg(RTL_BLK.USB, 0x2148, 0x0000, 2);
+  }
+  async readBulk(len) {
+    const r = await this.dev.transferIn(1, len);
+    if (r.status !== 'ok') throw new Error(`USB transfer ${r.status}`);
+    return r.data;
+  }
+  async close() {
+    try { await this.dev.releaseInterface(0); } catch (e) {}
+    try { await this.dev.close(); } catch (e) {}
+  }
+}
+
+class R82xx {
+  constructor(rtl, addr, chip, xtal) {
+    this.rtl = rtl; this.addr = addr; this.chip = chip; this.xtal0 = xtal;
+    this.regs = R82XX_INIT.slice(); this.intFreq = R82XX_IF; this.hasLock = false; this.filCal = 0;
+  }
+  get xtal() { return this.xtal0 * (1 + this.rtl.ppm / 1e6); }
+  async write(reg, vals) {
+    for (let i = 0; i < vals.length; i += 7) {   // librtlsdr caps I2C messages at 8 bytes
+      const part = vals.slice(i, i + 7);
+      await this.rtl.i2cWrite(this.addr, [reg + i, ...part]);
+      part.forEach((v, k) => { if (reg + i + k >= 5) this.regs[reg + i + k - 5] = v; });
+    }
+  }
+  writeReg(reg, val) { return this.write(reg, [val & 0xff]); }
+  writeMask(reg, val, mask) { const old = this.regs[reg - 5]; return this.writeReg(reg, (old & ~mask) | (val & mask)); }
+  async read(len) {   // reads always start at register 0 and come back bit-reversed
+    await this.rtl.i2cWrite(this.addr, [0x00]);
+    return [...await this.rtl.i2cRead(this.addr, len)].map(bitrev8);
+  }
+
+  async init() {
+    await this.write(0x05, R82XX_INIT);
+    await this.setTvStandard();
+    await this.sysfreqSel();
+  }
+
+  async setTvStandard() {   // 6 MHz DVB-T settings, as librtlsdr uses for SDR
+    const filtCalLo = 56000, filtGain = 0x10, imgR = 0x00, filtQ = 0x10, hpCor = 0x6b, extEnable = 0x60;
+    this.regs = R82XX_INIT.slice();
+    await this.writeMask(0x0c, 0x00, 0x0f);
+    await this.writeMask(0x13, 49, 0x3f);   // VER_NUM
+    await this.writeMask(0x1d, 0x00, 0x38);
+    await sleep(2);
+    this.intFreq = 3570 * 1000;
+    for (let i = 0; i < 2; i++) {   // filter calibration
+      await this.writeMask(0x0b, hpCor, 0x60);
+      await this.writeMask(0x0f, 0x04, 0x04);
+      await this.writeMask(0x10, 0x00, 0x03);
+      await this.setPll(filtCalLo * 1000);
+      if (!this.hasLock) break;
+      await this.writeMask(0x0b, 0x10, 0x10);
+      await sleep(2);
+      await this.writeMask(0x0b, 0x00, 0x10);
+      await this.writeMask(0x0f, 0x00, 0x04);
+      const data = await this.read(5);
+      this.filCal = data[4] & 0x0f;
+      if (this.filCal && this.filCal !== 0x0f) break;
+    }
+    if (this.filCal === 0x0f) this.filCal = 0;
+    await this.writeMask(0x0a, filtQ | this.filCal, 0x1f);
+    await this.writeMask(0x0b, hpCor, 0xef);
+    await this.writeMask(0x07, imgR, 0x80);
+    await this.writeMask(0x06, filtGain, 0x30);
+    await this.writeMask(0x1e, extEnable, 0x60);
+    await this.writeMask(0x05, 0x00, 0x80);   // loop through off
+    await this.writeMask(0x1f, 0x00, 0x80);
+    await this.writeMask(0x0f, 0x00, 0x80);
+    await this.writeMask(0x19, 0x60, 0x60);   // RF poly filter current
+  }
+
+  async sysfreqSel() {   // SYS_DVBT, digital
+    const mixerTop = 0x24, lnaTop = 0xe5, cpCur = 0x38, divBufCur = 0x30;
+    await this.writeMask(0x1d, lnaTop, 0xc7);
+    await this.writeMask(0x1c, mixerTop, 0xf8);
+    await this.writeReg(0x0d, 0x53);
+    await this.writeReg(0x0e, 0x75);
+    await this.writeMask(0x05, 0x00, 0x60);
+    await this.writeMask(0x06, 0x00, 0x08);
+    await this.writeMask(0x11, cpCur, 0x38);
+    await this.writeMask(0x17, divBufCur, 0x30);
+    await this.writeMask(0x0a, 0x40, 0x60);
+    await this.writeMask(0x1d, 0, 0x38);
+    await this.writeMask(0x1c, 0, 0x04);
+    await this.writeMask(0x06, 0, 0x40);
+    await this.writeMask(0x1a, 0x30, 0x30);
+    await sleep(250);
+    await this.writeMask(0x1d, 0x18, 0x38);
+    await this.writeMask(0x1c, mixerTop, 0x04);
+    await this.writeMask(0x1e, 14, 0x1f);
+    await this.writeMask(0x1a, 0x20, 0x30);
+  }
+
+  async setMux(freq) {
+    const mhz = freq / 1e6;
+    let r = R82XX_RANGES[0];
+    for (const x of R82XX_RANGES) if (mhz >= x[0]) r = x;
+    await this.writeMask(0x17, r[1], 0x08);
+    await this.writeMask(0x1a, r[2], 0xc3);
+    await this.writeReg(0x1b, r[3]);
+    await this.writeMask(0x10, r[6], 0x0b);   // high cap 0p
+    await this.writeMask(0x08, 0x00, 0x3f);
+    await this.writeMask(0x09, 0x00, 0x3f);
+  }
+
+  async setPll(freq) {
+    const ref = this.xtal, vcoMin = 1770000, vcoMax = vcoMin * 2, fkhz = Math.round(freq / 1000);
+    const vcoPowerRef = this.chip === 'R828D' ? 1 : 2;
+    await this.writeMask(0x10, 0x00, 0x10);   // refdiv2 = 0
+    await this.writeMask(0x1a, 0x00, 0x0c);   // PLL autotune 128 kHz
+    await this.writeMask(0x12, 0x80, 0xe0);   // VCO current
+    let mixDiv = 2, divNum = 0;
+    while (mixDiv <= 64) {
+      if (fkhz * mixDiv >= vcoMin && fkhz * mixDiv < vcoMax) { let b = mixDiv; while (b > 2) { b >>= 1; divNum++; } break; }
+      mixDiv <<= 1;
+    }
+    const data = await this.read(5), fine = (data[4] & 0x30) >> 4;
+    if (fine > vcoPowerRef) divNum--; else if (fine < vcoPowerRef) divNum++;
+    await this.writeMask(0x10, divNum << 5, 0xe0);
+    const vco = freq * mixDiv, vcoDiv = Math.floor((ref + 65536 * vco) / (2 * ref));
+    const nint = Math.floor(vcoDiv / 65536), sdm = vcoDiv % 65536;
+    if (nint > 128 / vcoPowerRef - 1) throw new Error(`No PLL setting for ${(freq / 1e6).toFixed(3)} MHz.`);
+    const ni = Math.floor((nint - 13) / 4), si = nint - 4 * ni - 13;
+    await this.writeReg(0x14, ni + (si << 6));
+    await this.writeMask(0x12, sdm ? 0x00 : 0x08, 0x08);
+    await this.writeReg(0x16, (sdm >> 8) & 0xff);
+    await this.writeReg(0x15, sdm & 0xff);
+    let locked = false;
+    for (let i = 0; i < 2; i++) {
+      await sleep(10);
+      const d = await this.read(3);
+      if (d[2] & 0x40) { locked = true; break; }
+      if (!i) await this.writeMask(0x12, 0x60, 0xe0);   // raise VCO current and retry
+    }
+    this.hasLock = locked;
+    if (locked) await this.writeMask(0x1a, 0x08, 0x08);   // PLL autotune 8 kHz
+  }
+
+  async setFreq(freq) {
+    const lo = freq + this.intFreq;
+    await this.setMux(lo);
+    await this.setPll(lo);
+    if (this.chip === 'R828D') await this.writeMask(0x05, lo > 345e6 ? 0x00 : 0x60, 0x60);   // Air-in or Cable1-in
+    return this.hasLock;
+  }
+
+  async setGain(tenths) {
+    if (tenths === null) {   // tuner AGC
+      await this.writeMask(0x05, 0x00, 0x10);
+      await this.writeMask(0x07, 0x10, 0x10);
+      await this.writeMask(0x0c, 0x0b, 0x9f);
+      return;
+    }
+    await this.writeMask(0x05, 0x10, 0x10);
+    await this.writeMask(0x07, 0x00, 0x10);
+    await this.read(4);
+    await this.writeMask(0x0c, 0x08, 0x9f);   // fixed VGA gain
+    let total = 0, lna = 0, mix = 0;
+    for (let i = 0; i < 15; i++) {
+      if (total >= tenths) break;
+      total += R82XX_LNA_STEPS[++lna];
+      if (total >= tenths) break;
+      total += R82XX_MIX_STEPS[++mix];
+    }
+    await this.writeMask(0x05, lna, 0x0f);
+    await this.writeMask(0x07, mix, 0x0f);
+  }
+}
+
+// DSP for the receiver. Runs in a Web Worker built from this function's source,
+// so it must not reference anything outside it. Pipeline:
+// u8 IQ -> spectrum frames, and NCO mix -> FIR decimate to 240 kHz ->
+// WFM: discriminator, de-emphasis, 15 kHz low-pass, /5 -> 48 kHz audio
+// NFM/AM/SSB: /5 to 48 kHz -> channel filter -> demod -> AGC -> audio
+function sdrDsp(self) {
+  const AUDIO = 48000, IF1 = 240000, TAU = 2 * Math.PI;
+
+  // Hamming-windowed sinc low-pass, odd length, unity gain at DC. fc is the -6 dB point.
+  function lowpass(fs, pass, stop) {
+    let n = Math.ceil(3.3 * fs / (stop - pass)); n = Math.max(5, n | 1);
+    const h = new Float32Array(n), m = (n - 1) / 2, w = (pass + stop) / fs;
+    let s = 0;
+    for (let i = 0; i < n; i++) {
+      const x = i - m, sinc = x === 0 ? w : Math.sin(Math.PI * w * x) / (Math.PI * x);
+      h[i] = sinc * (0.54 - 0.46 * Math.cos(TAU * i / (n - 1))); s += h[i];
+    }
+    for (let i = 0; i < n; i++) h[i] /= s;
+    return h;
+  }
+
+  // Decimating FIR with history carried between blocks. Works on 1 or 2 channels.
+  class Fir {
+    constructor(h, d, ch) { this.h = h; this.d = d; this.ch = ch; this.n = h.length; this.skip = 0; this.b = [new Float32Array(0), new Float32Array(0)]; this.len = 0; }
+    run(xs) {
+      const { h, n, d } = this, L = xs[0].length, tot = n - 1 + L;
+      for (let c = 0; c < this.ch; c++) {
+        if (this.b[c].length < tot) { const nb = new Float32Array(tot * 2); nb.set(this.b[c].subarray(0, n - 1)); this.b[c] = nb; }
+        this.b[c].set(xs[c], n - 1);
+      }
+      const outN = L > this.skip ? Math.ceil((L - this.skip) / d) : 0, out = [];
+      for (let c = 0; c < this.ch; c++) {
+        const b = this.b[c], o = new Float32Array(outN);
+        for (let p = this.skip, j = 0; p < L; p += d, j++) { let s = 0; for (let k = 0; k < n; k++) s += h[k] * b[p + k]; o[j] = s; }
+        out.push(o);
+        b.copyWithin(0, L, L + n - 1);
+      }
+      this.skip = this.skip + outN * d - L;
+      return out;
+    }
+  }
+
+  // Complex oscillator by recurrence, renormalised now and then.
+  class Nco {
+    constructor() { this.c = 1; this.s = 0; this.set(0, 1); }
+    set(f, fs) { this.dc = Math.cos(-TAU * f / fs); this.ds = Math.sin(-TAU * f / fs); }
+    mix(i, q) {   // in place: x * exp(-j 2 pi f t)
+      let { c, s } = this; const { dc, ds } = this;
+      for (let k = 0; k < i.length; k++) {
+        const a = i[k], b = q[k];
+        i[k] = a * c - b * s; q[k] = a * s + b * c;
+        const nc = c * dc - s * ds; s = c * ds + s * dc; c = nc;
+        if ((k & 1023) === 0) { const g = 1.5 - 0.5 * (c * c + s * s); c *= g; s *= g; }
+      }
+      this.c = c; this.s = s;
+    }
+  }
+
+  // Radix-2 FFT for the spectrum display.
+  const fftCache = {};
+  function fft(n) {
+    if (fftCache[n]) return fftCache[n];
+    const bits = Math.log2(n), rev = new Uint32Array(n), cs = new Float64Array(n / 2), sn = new Float64Array(n / 2);
+    for (let i = 0; i < n; i++) { let r = 0; for (let b = 0, x = i; b < bits; b++, x >>= 1) r = (r << 1) | (x & 1); rev[i] = r; }
+    for (let i = 0; i < n / 2; i++) { cs[i] = Math.cos(TAU * i / n); sn[i] = -Math.sin(TAU * i / n); }
+    return (fftCache[n] = (re, im) => {
+      for (let i = 0; i < n; i++) { const j = rev[i]; if (j > i) { let t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; } }
+      for (let size = 2; size <= n; size <<= 1) {
+        const half = size >> 1, step = n / size;
+        for (let s = 0; s < n; s += size) for (let k = 0; k < half; k++) {
+          const wr = cs[k * step], wi = sn[k * step], a = s + k, b = a + half;
+          const tr = re[b] * wr - im[b] * wi, ti = re[b] * wi + im[b] * wr;
+          re[b] = re[a] - tr; im[b] = im[a] - ti; re[a] += tr; im[a] += ti;
+        }
+      }
+    });
+  }
+
+  class Receiver {
+    constructor(cfg) { this.cfg = {}; this.set(Object.assign({ fs: 2.4e6, offset: 0, mode: 'wfm', bw: 180e3, sql: -200, vol: 0.5, deemph: 50e-6, nfft: 2048, fps: 25 }, cfg)); }
+
+    set(cfg) {
+      const old = this.cfg; this.cfg = Object.assign({}, old, cfg); const c = this.cfg;
+      if (!this.nco || c.offset !== old.offset || c.fs !== old.fs) { this.nco = this.nco || new Nco(); this.nco.set(c.offset, c.fs); }
+      if (c.fs !== old.fs || c.mode !== old.mode || c.bw !== old.bw) this.build();
+      if (c.nfft !== old.nfft || c.fs !== old.fs) { this.win = new Float32Array(c.nfft).map((_, i) => 0.5 - 0.5 * Math.cos(TAU * i / c.nfft)); this.acc = new Float64Array(c.nfft); this.accN = 0; this.specPos = 0; }
+    }
+
+    build() {
+      const c = this.cfg, d1 = Math.round(c.fs / IF1);
+      const wfm = c.mode === 'wfm';
+      this.s1 = new Fir(wfm ? lowpass(c.fs, 90e3, 150e3) : lowpass(c.fs, 40e3, 200e3), d1, 2);
+      this.prev = [1, 0];
+      if (wfm) {
+        this.de = 0; this.deA = 1 - Math.exp(-1 / (IF1 * c.deemph));
+        this.aud = new Fir(lowpass(IF1, 15e3, 19e3), IF1 / AUDIO, 1);
+      } else {
+        this.s2 = new Fir(lowpass(IF1, 12e3, 36e3), IF1 / AUDIO, 2);
+        const ssb = c.mode === 'usb' || c.mode === 'lsb', half = ssb ? 1350 : c.bw / 2;
+        this.chan = new Fir(lowpass(AUDIO, half - Math.max(150, half / 4) / 2, half + Math.max(150, half / 4) / 2), 1, 2);
+        this.shift = ssb ? (c.mode === 'usb' ? 1650 : -1650) : 0;
+        this.ncoA = new Nco(); this.ncoA.set(this.shift, AUDIO);
+        this.ncoB = new Nco(); this.ncoB.set(-this.shift, AUDIO);
+      }
+      this.dcx = 0; this.dcy = 0; this.env = 0.01;
+    }
+
+    process(u8) {
+      const c = this.cfg, L = u8.length >> 1, I = new Float32Array(L), Q = new Float32Array(L);
+      for (let k = 0; k < L; k++) { I[k] = (u8[2 * k] - 127.5) / 127.5; Q[k] = (u8[2 * k + 1] - 127.5) / 127.5; }
+      const spec = this.spectrum(I, Q);
+      this.nco.mix(I, Q);
+      let [a, b] = this.s1.run([I, Q]);
+      let audio, level;
+      if (c.mode === 'wfm') {
+        level = this.power(a, b);
+        const n = a.length, d = new Float32Array(n), k = IF1 / (TAU * 75e3);
+        let [pi, pq] = this.prev, y = this.de;
+        for (let j = 0; j < n; j++) {
+          const x = Math.atan2(b[j] * pi - a[j] * pq, a[j] * pi + b[j] * pq) * k;
+          y += this.deA * (x - y); d[j] = y; pi = a[j]; pq = b[j];
+        }
+        this.prev = [pi, pq]; this.de = y;
+        audio = this.aud.run([d])[0];
+        for (let j = 0; j < audio.length; j++) audio[j] *= 0.6;
+      } else {
+        [a, b] = this.s2.run([a, b]);
+        if (this.shift) this.ncoA.mix(a, b);
+        [a, b] = this.chan.run([a, b]);
+        if (this.shift) this.ncoB.mix(a, b);
+        level = this.power(a, b);
+        const n = a.length; audio = new Float32Array(n);
+        if (c.mode === 'nfm') {
+          const k = AUDIO / (TAU * Math.max(2500, c.bw / 2.5));
+          let [pi, pq] = this.prev;
+          for (let j = 0; j < n; j++) { audio[j] = Math.atan2(b[j] * pi - a[j] * pq, a[j] * pi + b[j] * pq) * k * 0.5; pi = a[j]; pq = b[j]; }
+          this.prev = [pi, pq];
+          this.dcBlock(audio);
+        } else {
+          if (c.mode === 'am') { for (let j = 0; j < n; j++) audio[j] = Math.hypot(a[j], b[j]); this.dcBlock(audio); }
+          else audio.set(a);
+          this.agc(audio);
+        }
+      }
+      const open = level >= c.sql;
+      for (let j = 0; j < audio.length; j++) audio[j] = open ? Math.max(-1, Math.min(1, audio[j] * c.vol)) : 0;
+      return { audio, spec, level, open };
+    }
+
+    power(a, b) { let p = 0; for (let j = 0; j < a.length; j++) p += a[j] * a[j] + b[j] * b[j]; return 10 * Math.log10(p / Math.max(1, a.length) + 1e-20); }
+    dcBlock(x) { let px = this.dcx, py = this.dcy; for (let j = 0; j < x.length; j++) { const v = x[j]; py = v - px + 0.995 * py; px = v; x[j] = py; } this.dcx = px; this.dcy = py; }
+    agc(x) {
+      let e = this.env;
+      for (let j = 0; j < x.length; j++) { const m = Math.abs(x[j]); e = m > e ? e + (m - e) * 0.05 : e * 0.99993; x[j] *= 0.3 / Math.max(e, 1e-5); }
+      this.env = e;
+    }
+
+    // Averaged Hann-windowed FFT frames, about fps per second, DC in the middle.
+    spectrum(I, Q) {
+      const c = this.cfg, n = c.nfft, run = fft(n), hop = Math.max(n, Math.floor(c.fs / c.fps / 4));
+      let out = null, p = this.specPos || 0;
+      for (; p + n <= I.length; p += hop) {
+        const re = new Float64Array(n), im = new Float64Array(n);
+        for (let k = 0; k < n; k++) { re[k] = I[p + k] * this.win[k]; im[k] = Q[p + k] * this.win[k]; }
+        run(re, im);
+        for (let k = 0; k < n; k++) this.acc[k] += re[k] * re[k] + im[k] * im[k];
+        if (++this.accN >= 4) {
+          let ws = 0; for (let k = 0; k < n; k++) ws += this.win[k];
+          out = new Float32Array(n);
+          for (let k = 0; k < n; k++) out[k] = 10 * Math.log10(this.acc[(k + n / 2) % n] / this.accN / (ws * ws) + 1e-20);
+          this.acc.fill(0); this.accN = 0;
+        }
+      }
+      this.specPos = p >= I.length ? p - I.length : 0;
+      return out;
+    }
+  }
+
+  if (self && self.postMessage) {
+    let rx = null, out = null;
+    self.onmessage = e => {
+      const m = e.data;
+      if (m.type === 'config') { if (rx) rx.set(m.cfg); else rx = new Receiver(m.cfg); }
+      else if (m.type === 'port') out = m.port;
+      else if (m.type === 'iq' && rx) {
+        const r = rx.process(new Uint8Array(m.buf));
+        if (out) out.postMessage(r.audio, [r.audio.buffer]);
+        self.postMessage({ type: 'frame', spec: r.spec, level: r.level, open: r.open, done: m.seq }, r.spec ? [r.spec.buffer] : []);
+      }
+    };
+  }
+  return { Receiver, lowpass, Fir };
+}
+
+// Audio output: a ring buffer fed by the worker through a MessagePort. Keeps latency
+// between about 0.1 and 0.4 s and resamples linearly if the context is not at 48 kHz.
+function sdrWorklet() {
+  class SdrOut extends AudioWorkletProcessor {
+    constructor() {
+      super();
+      this.cap = 48000; this.buf = new Float32Array(this.cap); this.r = 0; this.n = 0; this.frac = 0; this.primed = false;
+      this.step = 48000 / sampleRate;
+      this.port.onmessage = e => {
+        if (e.data && e.data.port) e.data.port.onmessage = m => this.push(m.data);
+        if (e.data && e.data.flush) { this.n = 0; this.primed = false; }
+      };
+    }
+    push(a) {
+      const cap = this.cap;
+      if (this.n + a.length > cap * 0.4) { const drop = Math.min(this.n, this.n + a.length - Math.round(cap * 0.15)); this.r = (this.r + drop) % cap; this.n -= drop; }
+      let w = (this.r + this.n) % cap;
+      const m = Math.min(a.length, cap - this.n);
+      for (let i = 0; i < m; i++) { this.buf[w] = a[i]; if (++w === cap) w = 0; }
+      this.n += m;
+    }
+    process(inputs, outputs) {
+      const out = outputs[0], ch = out[0], cap = this.cap;
+      if (!this.primed && this.n >= 4800) this.primed = true;
+      for (let j = 0; j < ch.length; j++) {
+        if (!this.primed || this.n < 2) { this.primed = false; ch[j] = 0; continue; }
+        const a = this.buf[this.r], b = this.buf[(this.r + 1) % cap];
+        ch[j] = a + (b - a) * this.frac;
+        this.frac += this.step;
+        while (this.frac >= 1) { this.frac -= 1; this.r = (this.r + 1) % cap; this.n--; }
+      }
+      for (let c = 1; c < out.length; c++) out[c].set(ch);
+      return true;
+    }
+  }
+  registerProcessor('sdr-out', SdrOut);
+}
+
+/* ============================================================
+   Plotter: IQ recordings decoded and plotted in the browser.
+   Nothing is uploaded. The file is read with File.slice and only
+   the window being analysed is held in memory.
+   ============================================================ */
+const PL_FORMATS = {
+  cf32: { label: 'Complex float32 (cf32, fc32, GNU Radio)', t: 'f32', cx: true },
+  cf64: { label: 'Complex float64 (cf64)', t: 'f64', cx: true },
+  cs32: { label: 'Complex int32 (cs32, ci32)', t: 'i32', cx: true },
+  cs16: { label: 'Complex int16 (cs16, ic16, sc16)', t: 'i16', cx: true },
+  cs8: { label: 'Complex int8 (cs8, HackRF)', t: 'i8', cx: true },
+  cu8: { label: 'Complex uint8 (cu8, RTL-SDR)', t: 'u8', cx: true },
+  rf32: { label: 'Real float32', t: 'f32', cx: false },
+  ri16: { label: 'Real int16 (audio)', t: 'i16', cx: false },
+  ri8: { label: 'Real int8', t: 'i8', cx: false },
+};
+const PL_TYPES = {
+  f32: { n: 4, rd: (d, o, le) => d.getFloat32(o, le), k: 1, z: 0, int: false },
+  f64: { n: 8, rd: (d, o, le) => d.getFloat64(o, le), k: 1, z: 0, int: false },
+  i32: { n: 4, rd: (d, o, le) => d.getInt32(o, le), k: 1 / 2147483648, z: 0, int: true },
+  i16: { n: 2, rd: (d, o, le) => d.getInt16(o, le), k: 1 / 32768, z: 0, int: true },
+  i8: { n: 1, rd: (d, o) => d.getInt8(o), k: 1 / 128, z: 0, int: true },
+  u8: { n: 1, rd: (d, o) => d.getUint8(o), k: 1 / 127.5, z: 127.5, int: true },
+};
+const PL_LENGTHS = [[65536, '64 k samples'], [262144, '256 k samples'], [1048576, '1 M samples'], [4194304, '4 M samples']];
+const PL_UNITS = [[1, 'Hz'], [1e3, 'kHz'], [1e6, 'MHz'], [1e9, 'GHz']];
+
+// Format guesses from a file name: extension, gqrx and SDR# style names.
+function plGuessName(name) {
+  const n = name.toLowerCase(), ext = n.includes('.') ? n.split('.').pop() : '', out = {};
+  const byExt = { cf32: 'cf32', fc32: 'cf32', cfile: 'cf32', cf64: 'cf64', fc64: 'cf64', cs32: 'cs32', ci32: 'cs32', cs16: 'cs16', ci16: 'cs16', sc16: 'cs16', ic16: 'cs16', cs8: 'cs8', ci8: 'cs8', sc8: 'cs8', cu8: 'cu8', rf32: 'rf32', ri16: 'ri16' };
+  if (byExt[ext]) { out.fmt = byExt[ext]; out.how = `the .${ext} extension`; }
+  const g = /_(\d{4,})_(\d{3,})_fc\.raw$/.exec(n);   // gqrx_YYYYMMDD_HHMMSS_<fc>_<fs>_fc.raw
+  if (g) Object.assign(out, { fmt: 'cf32', fc: +g[1], fs: +g[2], how: 'the gqrx file name' });
+  const hz = /(\d{5,})\s*hz/.exec(n);   // SDR# and others put the centre frequency in the name
+  if (!g && hz) { out.fc = +hz[1]; out.how = (out.how ? out.how + ' and ' : '') + 'the frequency in the file name'; }
+  return out;
+}
+
+// SigMF core:datatype, e.g. cf32_le, ci16_be, cu8.
+function plSigmfType(dt) {
+  const m = /^([cr])([fiu])(8|16|32|64)(?:_(le|be))?$/.exec(dt || '');
+  if (!m) return null;
+  const key = { 'cf32': 'cf32', 'cf64': 'cf64', 'ci32': 'cs32', 'ci16': 'cs16', 'ci8': 'cs8', 'cu8': 'cu8', 'rf32': 'rf32', 'ri16': 'ri16', 'ri8': 'ri8' }[m[1] + m[2] + m[3]];
+  return key ? { fmt: key, endian: m[4] || 'le' } : null;
+}
+
+// RIFF/WAVE header: 2 channels are I and Q.
+async function plWav(file) {
+  const b = new DataView(await file.slice(0, Math.min(file.size, 65536)).arrayBuffer());
+  const tag = o => String.fromCharCode(b.getUint8(o), b.getUint8(o + 1), b.getUint8(o + 2), b.getUint8(o + 3));
+  if (b.byteLength < 12 || tag(0) !== 'RIFF' || tag(8) !== 'WAVE') return null;
+  let o = 12, fmt = null;
+  while (o + 8 <= b.byteLength) {
+    const id = tag(o), size = b.getUint32(o + 4, true);
+    if (id === 'fmt ') {
+      let code = b.getUint16(o + 8, true);
+      if (code === 0xfffe && size >= 26) code = b.getUint16(o + 32, true);
+      fmt = { code, ch: b.getUint16(o + 10, true), fs: b.getUint32(o + 12, true), bits: b.getUint16(o + 22, true) };
+    }
+    if (id === 'data' && fmt) {
+      const cx = fmt.ch === 2, k = `${fmt.code === 3 ? 'f' : 'i'}${fmt.bits}`;
+      const map = cx ? { f32: 'cf32', i16: 'cs16', i32: 'cs32', i8: 'cu8' } : { f32: 'rf32', i16: 'ri16' };
+      if (fmt.ch > 2 || !map[k]) return { error: `WAV with ${fmt.ch} channel(s) of ${fmt.bits}-bit ${fmt.code === 3 ? 'float' : 'PCM'} is not supported.` };
+      return { fmt: map[k], endian: 'le', fs: fmt.fs, header: o + 8, how: 'the WAV header' };
+    }
+    o += 8 + size + (size & 1);
+  }
+  return null;
+}
+
+async function plRead(file, f) {
+  const F = PL_FORMATS[f.fmt], T = PL_TYPES[F.t], bps = T.n * (F.cx ? 2 : 1);
+  const total = Math.max(0, Math.floor((file.size - f.header) / bps));
+  const start = Math.min(Math.max(0, Math.round(f.start * f.fs)), Math.max(0, total - 1));
+  const count = Math.max(0, Math.min(f.len, total - start));
+  const buf = await file.slice(f.header + start * bps, f.header + (start + count) * bps).arrayBuffer();
+  const d = new DataView(buf), le = f.endian !== 'be', I = new Float32Array(count), Q = new Float32Array(count);
+  const { rd, k, z, n } = T;
+  if (F.cx) for (let i = 0, o = 0; i < count; i++, o += 2 * n) { I[i] = (rd(d, o, le) - z) * k; Q[i] = (rd(d, o + n, le) - z) * k; }
+  else for (let i = 0, o = 0; i < count; i++, o += n) I[i] = (rd(d, o, le) - z) * k;
+  return { I, Q, cx: F.cx, int: T.int, total, start, count };
+}
+
+const plFFTCache = new Map();
+function plFFT(n) {
+  if (plFFTCache.has(n)) return plFFTCache.get(n);
+  const bits = Math.log2(n), rev = new Uint32Array(n), cs = new Float64Array(n / 2), sn = new Float64Array(n / 2);
+  for (let i = 0; i < n; i++) { let r = 0; for (let b = 0, x = i; b < bits; b++, x >>= 1) r = (r << 1) | (x & 1); rev[i] = r; }
+  for (let i = 0; i < n / 2; i++) { cs[i] = Math.cos(2 * Math.PI * i / n); sn[i] = -Math.sin(2 * Math.PI * i / n); }
+  const run = (re, im) => {
+    for (let i = 0; i < n; i++) { const j = rev[i]; if (j > i) { let t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; } }
+    for (let size = 2; size <= n; size <<= 1) {
+      const half = size >> 1, step = n / size;
+      for (let s = 0; s < n; s += size) for (let k = 0; k < half; k++) {
+        const wr = cs[k * step], wi = sn[k * step], a = s + k, b = a + half;
+        const tr = re[b] * wr - im[b] * wi, ti = re[b] * wi + im[b] * wr;
+        re[b] = re[a] - tr; im[b] = im[a] - ti; re[a] += tr; im[a] += ti;
+      }
+    }
+  };
+  plFFTCache.set(n, run);
+  return run;
+}
+
+function plWindow(name, n) {
+  const w = new Float64Array(n), x = i => 2 * Math.PI * i / n;
+  for (let i = 0; i < n; i++) {
+    w[i] = name === 'rect' ? 1
+      : name === 'bh' ? 0.35875 - 0.48829 * Math.cos(x(i)) + 0.14128 * Math.cos(2 * x(i)) - 0.01168 * Math.cos(3 * x(i))
+      : name === 'flat' ? 0.21557895 - 0.41663158 * Math.cos(x(i)) + 0.277263158 * Math.cos(2 * x(i)) - 0.083578947 * Math.cos(3 * x(i)) + 0.006947368 * Math.cos(4 * x(i))
+      : 0.5 - 0.5 * Math.cos(x(i));
+  }
+  return w;
+}
+
+// One windowed FFT of the segment starting at o, power per displayed bin (dBFS).
+function plSegment(sig, o, nfft, w, ws, fft, re, im, out) {
+  const N = sig.I.length;
+  for (let k = 0; k < nfft; k++) { const x = o + k; re[k] = x < N ? sig.I[x] * w[k] : 0; im[k] = x < N && sig.cx ? sig.Q[x] * w[k] : 0; }
+  fft(re, im);
+  const half = nfft / 2, g = sig.cx ? 1 : 4;   // real input: a full-scale sine reads 0 dBFS
+  if (sig.cx) for (let k = 0; k < nfft; k++) { const j = (k + half) % nfft; out[k] = g * (re[j] * re[j] + im[j] * im[j]) / (ws * ws); }
+  else for (let k = 0; k <= half; k++) out[k] = g * (re[k] * re[k] + im[k] * im[k]) / (ws * ws);
+}
+
+function plSpectrum(sig, nfft, wname, mode) {
+  const N = sig.I.length, w = plWindow(wname, nfft), fft = plFFT(nfft);
+  let ws = 0; for (const v of w) ws += v;
+  const bins = sig.cx ? nfft : nfft / 2 + 1, acc = new Float64Array(bins), seg = new Float64Array(bins);
+  const re = new Float64Array(nfft), im = new Float64Array(nfft);
+  const segs = N <= nfft ? 1 : Math.min(1024, Math.floor((N - nfft) / (nfft / 2)) + 1);
+  for (let s = 0; s < segs; s++) {
+    const o = segs === 1 ? 0 : Math.round(s * (N - nfft) / (segs - 1));
+    plSegment(sig, o, nfft, w, ws, fft, re, im, seg);
+    for (let k = 0; k < bins; k++) acc[k] = mode === 'peak' ? Math.max(acc[k], seg[k]) : acc[k] + seg[k];
+  }
+  const db = new Float64Array(bins);
+  for (let k = 0; k < bins; k++) db[k] = 10 * Math.log10((mode === 'peak' ? acc[k] : acc[k] / segs) + 1e-30);
+  return { db, segs };
+}
+
+function plSpectrogram(sig, nfft, rows, cols) {
+  const N = sig.I.length, w = plWindow('hann', nfft), fft = plFFT(nfft);
+  let ws = 0; for (const v of w) ws += v;
+  const bins = sig.cx ? nfft : nfft / 2 + 1, seg = new Float64Array(bins), re = new Float64Array(nfft), im = new Float64Array(nfft);
+  const C = Math.min(cols, bins), out = new Float32Array(rows * C);
+  let max = -Infinity;
+  for (let r = 0; r < rows; r++) {
+    const o = N <= nfft ? 0 : Math.round(r * (N - nfft) / Math.max(1, rows - 1));
+    plSegment(sig, o, nfft, w, ws, fft, re, im, seg);
+    for (let c = 0; c < C; c++) {   // max over the bins that land in this column
+      const b0 = Math.floor(c * bins / C), b1 = Math.max(b0 + 1, Math.floor((c + 1) * bins / C));
+      let m = 0; for (let b = b0; b < b1; b++) if (seg[b] > m) m = seg[b];
+      const v = 10 * Math.log10(m + 1e-30);
+      out[r * C + c] = v; if (v > max) max = v;
+    }
+  }
+  return { data: out, rows, cols: C, max, rowSec: N > nfft ? (N - nfft) / Math.max(1, rows - 1) / sig.fs : 0 };
+}
+
+function plStats(sig) {
+  const { I, Q } = sig, N = I.length;
+  let sI = 0, sQ = 0, pI = 0, pQ = 0, cIQ = 0, peak = 0, clip = 0;
+  for (let i = 0; i < N; i++) {
+    const a = I[i], b = Q[i];
+    sI += a; sQ += b; pI += a * a; pQ += b * b; cIQ += a * b;
+    const p = a * a + b * b; if (p > peak) peak = p;
+    if (sig.int && (Math.abs(a) >= 0.999 || Math.abs(b) >= 0.999)) clip++;
+  }
+  const mI = sI / N, mQ = sQ / N, vI = pI / N - mI * mI, vQ = pQ / N - mQ * mQ, cov = cIQ / N - mI * mQ;
+  const g = sig.cx ? 1 : 2;   // real: a full-scale sine is 0 dBFS
+  return {
+    rms: 10 * Math.log10(g * (pI + pQ) / N + 1e-30), peak: 10 * Math.log10(peak + 1e-30),
+    dc: 10 * Math.log10(mI * mI + mQ * mQ + 1e-30), mI, mQ,
+    gain: sig.cx && vQ > 0 ? 10 * Math.log10(vI / vQ) : NaN,
+    phase: sig.cx && vI > 0 && vQ > 0 ? Math.asin(Math.max(-1, Math.min(1, cov / Math.sqrt(vI * vQ)))) * 180 / Math.PI : NaN,
+    clip,
+  };
+}
+
+function plTicks(a, b, n) {
+  const span = b - a;
+  if (!(span > 0)) return { step: 1, ticks: [a] };
+  const raw = span / n, p = 10 ** Math.floor(Math.log10(raw)), m = raw / p;
+  const step = (m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10) * p, ticks = [];
+  for (let v = Math.ceil(a / step) * step; v <= b + step * 1e-9; v += step) ticks.push(Math.abs(v) < step * 1e-9 ? 0 : v);
+  return { step, ticks };
+}
+const plDec = step => Math.max(0, Math.min(9, -Math.floor(Math.log10(step) + 1e-9)));
+
+// Pick a unit for an axis span: [scale, unit].
+const plHzUnit = (span, ref) => { const a = Math.max(span, Math.abs(ref) / 1000); return a >= 1e9 ? [1e9, 'GHz'] : a >= 1e6 ? [1e6, 'MHz'] : a >= 1e3 ? [1e3, 'kHz'] : [1, 'Hz']; };
+const plSecUnit = span => span >= 1 ? [1, 's'] : span >= 1e-3 ? [1e-3, 'ms'] : [1e-6, 'µs'];
+
+function plColors() {
+  const s = getComputedStyle(document.documentElement), g = k => s.getPropertyValue(k).trim();
+  const hex = c => { const m = /^#?([0-9a-f]{6})$/i.exec(c); const v = m ? parseInt(m[1], 16) : 0; return [v >> 16 & 255, v >> 8 & 255, v & 255]; };
+  const stops = g('--cmap').split(/\s+/).filter(Boolean).map(hex);
+  const lut = new Uint8ClampedArray(256 * 3);
+  for (let i = 0; i < 256; i++) {
+    const x = i / 255 * (stops.length - 1), j = Math.min(stops.length - 2, Math.floor(x)), f = x - j;
+    for (let c = 0; c < 3; c++) lut[i * 3 + c] = stops[j][c] + (stops[j + 1][c] - stops[j][c]) * f;
+  }
+  return { bg: g('--panel'), ink: g('--ink-2'), faint: g('--ink-3'), rule: g('--rule'), a: g('--accent'), b: g('--series-2'), warn: g('--warn'), sel: g('--accent'), font: g('--sans'), lut };
+}
+
+// Size a canvas to its box in device pixels and return the plot area.
+function plFrame(cv, pad = { l: 56, r: 12, t: 10, b: 28 }) {
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  const W = Math.max(1, Math.round(r.width * dpr)), H = Math.max(1, Math.round(r.height * dpr));
+  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+  const ctx = cv.getContext('2d');
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, W, H);
+  const A = { x: pad.l * dpr, y: pad.t * dpr, w: Math.max(10, W - (pad.l + pad.r) * dpr), h: Math.max(10, H - (pad.t + pad.b) * dpr) };
+  return { ctx, W, H, dpr, A };
+}
+
+function plAxes(F, C, xr, yr, xs, flip, ylabel) {
+  const { ctx, A, dpr } = F;
+  ctx.font = `${11 * dpr}px ${C.font}`;
+  ctx.lineWidth = 1;
+  const xt = plTicks(xr[0] / xs[0], xr[1] / xs[0], Math.max(2, Math.round(A.w / (90 * dpr)))), xd = plDec(xt.step);
+  const yt = plTicks(yr[0], yr[1], Math.max(2, Math.round(A.h / (40 * dpr)))), yd = plDec(yt.step);
+  ctx.strokeStyle = C.rule; ctx.fillStyle = C.faint;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  for (const v of xt.ticks) {
+    const x = A.x + (v * xs[0] - xr[0]) / (xr[1] - xr[0]) * A.w;
+    ctx.beginPath(); ctx.moveTo(x, A.y); ctx.lineTo(x, A.y + A.h); ctx.stroke();
+    ctx.fillText(v.toFixed(xd), x, A.y + A.h + 6 * dpr);
+  }
+  ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+  for (const v of yt.ticks) {
+    const u = (v - yr[0]) / (yr[1] - yr[0]), y = flip ? A.y + u * A.h : A.y + A.h - u * A.h;
+    ctx.beginPath(); ctx.moveTo(A.x, y); ctx.lineTo(A.x + A.w, y); ctx.stroke();
+    ctx.fillText(v.toFixed(yd), A.x - 6 * dpr, y);
+  }
+  // Axis names sit inside the plot corners, on a backing so traces never hide them.
+  ctx.textBaseline = 'top';
+  const tag = (t, x, y, align) => {
+    const w = ctx.measureText(t).width, pad = 3 * dpr, x0 = align === 'right' ? x - w : x;
+    ctx.fillStyle = C.bg; ctx.globalAlpha = 0.85; ctx.fillRect(x0 - pad, y - pad, w + 2 * pad, 14 * dpr + pad); ctx.globalAlpha = 1;
+    ctx.fillStyle = C.faint; ctx.textAlign = 'left'; ctx.fillText(t, x0, y);
+  };
+  // Returned so callers draw the names after their traces.
+  return () => { ctx.font = `${11 * dpr}px ${C.font}`; tag(xs[1], A.x + A.w - 6 * dpr, A.y + A.h - 18 * dpr, 'right'); if (ylabel) tag(ylabel, A.x + 6 * dpr, A.y + 5 * dpr, 'left'); };
+}
+
+route('plotter', view => {
+  document.title = 'Plotter - frandomnoise';
+  const P = Object.assign({ fmt: 'cf32', endian: 'le', swap: false, header: 0, fs: 2.4, fsU: 1e6, fc: 0, fcU: 1e6, start: 0, len: 1048576, dc: false,
+    tview: 'iq', nfft: 4096, win: 'hann', mode: 'avg', sgnfft: 1024, range: 80, every: 1, offset: 0 }, store('fn-plotter') || {});
+  const opt = (list, v) => list.map(([k, t]) => `<option value="${k}"${String(k) === String(v) ? ' selected' : ''}>${h(t)}</option>`).join('');
+  const sizes = [256, 512, 1024, 2048, 4096, 8192, 16384, 32768, 65536].map(n => [n, `${n}`]);
+  view.innerHTML = `<div class="page-head"><h1>Plotter</h1>
+    <p>Open an IQ recording and look at it in time, frequency and constellation. The file is read in your browser and never uploaded.</p></div>
+    <section class="panel" style="margin-bottom:16px">
+      <div class="panel-head"><h2>Recording</h2><span class="label" id="pl-src-label">no file</span></div>
+      <label class="pl-drop" id="pl-drop" for="pl-file">
+        <input type="file" id="pl-file" multiple>
+        <b>Drop a recording here or choose a file</b>
+        <span class="small muted">Raw IQ (.cf32, .cs16, .cu8, .raw...), WAV with 2 channels, or a SigMF pair (select both .sigmf-data and .sigmf-meta)</span>
+      </label>
+      <div class="pl-actions"><span class="small muted" id="pl-src"></span></div>
+      <div class="notice" id="pl-detect" hidden></div>
+      <div class="pl-form">
+        <div class="field"><label for="pl-fmt">Sample format</label><select id="pl-fmt">${opt(Object.entries(PL_FORMATS).map(([k, f]) => [k, f.label]), P.fmt)}</select></div>
+        <div class="field"><label for="pl-endian">Byte order</label><select id="pl-endian">${opt([['le', 'Little endian'], ['be', 'Big endian']], P.endian)}</select></div>
+        <div class="field"><label for="pl-fs">Sample rate</label><input type="number" step="any" min="0" id="pl-fs" value="${P.fs}"><select id="pl-fsu" class="unit-sel" aria-label="Sample rate unit">${opt(PL_UNITS.map(([v, u]) => [v, u.replace('Hz', 'S/s')]), P.fsU)}</select></div>
+        <div class="field"><label for="pl-fc">Centre frequency (0 for baseband)</label><input type="number" step="any" id="pl-fc" value="${P.fc}"><select id="pl-fcu" class="unit-sel" aria-label="Centre frequency unit">${opt(PL_UNITS, P.fcU)}</select></div>
+        <div class="field"><label for="pl-header">Header bytes to skip</label><input type="number" step="1" min="0" id="pl-header" value="${P.header}"><span class="unit">bytes</span></div>
+        <div class="field"><label for="pl-start">Start at</label><input type="number" step="any" min="0" id="pl-start" value="${P.start}"><span class="unit">s</span></div>
+        <div class="field"><label for="pl-len">Window length</label><select id="pl-len">${opt(PL_LENGTHS, P.len)}</select></div>
+        <div class="pl-checks">
+          <label class="check"><input type="checkbox" id="pl-swap"${P.swap ? ' checked' : ''}> Swap I and Q</label>
+          <label class="check"><input type="checkbox" id="pl-dc"${P.dc ? ' checked' : ''}> Remove DC offset</label>
+        </div>
+      </div>
+      <div class="pl-actions"><button class="btn ghost" type="button" id="pl-prev">Previous window</button><button class="btn ghost" type="button" id="pl-next">Next window</button><span class="small muted" id="pl-pos"></span></div>
+    </section>
+    <div id="pl-out" hidden>
+    <div class="tiles" id="pl-stats" style="margin-bottom:16px"></div>
+    <section class="panel" style="margin-bottom:16px">
+      <div class="panel-head"><h2>Time domain</h2><span class="label">drag to zoom</span></div>
+      <div class="pl-ctl"><label>Show<select id="pl-tview">${opt([['iq', 'I and Q'], ['mag', 'Magnitude'], ['phase', 'Phase'], ['freq', 'Instantaneous frequency']], P.tview)}</select></label></div>
+      <canvas class="pl" id="pl-time"></canvas><div class="pl-read" id="pl-time-read"></div>
+    </section>
+    <section class="panel" style="margin-bottom:16px">
+      <div class="panel-head"><h2>Spectrum</h2><span class="label">dBFS, drag to zoom</span></div>
+      <div class="pl-ctl">
+        <label>FFT size<select id="pl-nfft">${opt(sizes, P.nfft)}</select></label>
+        <label>Window<select id="pl-win">${opt([['hann', 'Hann'], ['bh', 'Blackman-Harris'], ['flat', 'Flat top'], ['rect', 'Rectangular']], P.win)}</select></label>
+        <label>Mode<select id="pl-mode">${opt([['avg', 'Average'], ['peak', 'Peak hold']], P.mode)}</select></label>
+      </div>
+      <canvas class="pl" id="pl-spec"></canvas><div class="pl-read" id="pl-spec-read"></div>
+    </section>
+    <section class="panel" style="margin-bottom:16px">
+      <div class="panel-head"><h2>Spectrogram</h2><span class="label">time runs down</span></div>
+      <div class="pl-ctl">
+        <label>FFT size<select id="pl-sgnfft">${opt(sizes.filter(([n]) => n <= 16384), P.sgnfft)}</select></label>
+        <label>Dynamic range<select id="pl-range">${opt([[40, '40 dB'], [60, '60 dB'], [80, '80 dB'], [100, '100 dB'], [120, '120 dB']], P.range)}</select></label>
+      </div>
+      <canvas class="pl pl-sg" id="pl-sg"></canvas><div class="pl-read" id="pl-sg-read"></div>
+    </section>
+    <div class="pl-pair">
+      <section class="panel">
+        <div class="panel-head"><h2>Constellation</h2><span class="label">sample density</span></div>
+        <div class="pl-ctl">
+          <label>Every Nth sample<input type="number" min="1" step="1" id="pl-every" value="${P.every}"></label>
+          <label>Offset<input type="number" min="0" step="1" id="pl-offset" value="${P.offset}"></label>
+        </div>
+        <canvas class="pl pl-con" id="pl-con"></canvas><div class="pl-read" id="pl-con-read"></div>
+      </section>
+      <section class="panel">
+        <div class="panel-head"><h2>Histogram</h2><span class="label">I and Q values</span></div>
+        <div class="pl-ctl"><span class="small muted">Shows how much of the ADC range is used. Spikes at the edges mean clipping.</span></div>
+        <canvas class="pl" id="pl-hist"></canvas><div class="pl-read" id="pl-hist-read"></div>
+      </section>
+    </div>
+    </div>`;
+
+  const S = { file: null, meta: null, src: null, sig: null, tv: null, fv: null, spec: null, sg: null, busy: false };
+  const val = id => $('#' + id);
+  const num = (id, d = 0) => { const v = parseFloat(val(id).value); return Number.isFinite(v) ? v : d; };
+  const readForm = () => {
+    Object.assign(P, {
+      fmt: val('pl-fmt').value, endian: val('pl-endian').value, swap: val('pl-swap').checked, dc: val('pl-dc').checked,
+      header: Math.max(0, Math.round(num('pl-header'))), fs: num('pl-fs', 1), fsU: +val('pl-fsu').value, fc: num('pl-fc'), fcU: +val('pl-fcu').value,
+      start: Math.max(0, num('pl-start')), len: +val('pl-len').value, tview: val('pl-tview').value, nfft: +val('pl-nfft').value,
+      win: val('pl-win').value, mode: val('pl-mode').value, sgnfft: +val('pl-sgnfft').value, range: +val('pl-range').value,
+      every: Math.max(1, Math.round(num('pl-every', 1))), offset: Math.max(0, Math.round(num('pl-offset'))),
+    });
+    store('fn-plotter', P);
+  };
+  const setForm = g => {
+    const setUnit = (v, num, unit) => { const u = [...PL_UNITS].reverse().find(([m]) => Math.abs(v) >= m) || PL_UNITS[0]; val(num).value = +(v / u[0]).toPrecision(10); val(unit).value = u[0]; };
+    if (g.fmt) val('pl-fmt').value = g.fmt;
+    if (g.endian) val('pl-endian').value = g.endian;
+    if (g.header !== undefined) val('pl-header').value = g.header;
+    if (g.fs) setUnit(g.fs, 'pl-fs', 'pl-fsu');
+    if (g.fc !== undefined) setUnit(g.fc, 'pl-fc', 'pl-fcu');
+  };
+  const status = t => { val('pl-pos').textContent = t; };
+
+  async function openFiles(files) {
+    const list = [...files];
+    const meta = list.find(f => /\.sigmf-meta$/i.test(f.name)), data = list.find(f => !/\.sigmf-meta$/i.test(f.name));
+    if (!data) { status('Select the .sigmf-data file together with its .sigmf-meta.'); return; }
+    let g = plGuessName(data.name);
+    const wav = await plWav(data);
+    if (wav) g = wav.error ? { error: wav.error } : Object.assign(g, wav);
+    else g.header = 0;
+    if (meta) {
+      try {
+        const m = JSON.parse(await meta.text()), gl = m.global || {}, t = plSigmfType(gl['core:datatype']);
+        if (!t) g.error = `SigMF datatype ${gl['core:datatype'] || '(missing)'} is not supported.`;
+        else Object.assign(g, t, { header: 0, how: 'the SigMF metadata' });
+        if (gl['core:sample_rate']) g.fs = gl['core:sample_rate'];
+        const cap = (m.captures || [])[0];
+        if (cap && cap['core:frequency'] !== undefined) g.fc = cap['core:frequency'];
+        g.caps = (m.captures || []).filter(c => c['core:frequency'] !== undefined).sort((a, b) => (a['core:sample_start'] || 0) - (b['core:sample_start'] || 0));
+      } catch (e) { g.error = 'Could not read the .sigmf-meta file (not valid JSON).'; }
+    }
+    setForm(g);
+    const d = val('pl-detect');
+    d.hidden = !(g.how || g.error);
+    d.textContent = g.error || `Format filled in from ${g.how}. Check it below if the plots look wrong.`;
+    val('pl-start').value = 0;
+    S.file = data; S.src = 'file'; S.caps = g.caps && g.caps.length > 1 ? g.caps : null;
+    val('pl-src-label').textContent = 'file';
+    val('pl-src').textContent = `${data.name}, ${fmtSI(data.size, 'B')}`;
+    await load();
+  }
+
+  async function load() {
+    readForm();
+    if (S.file) {
+      if (S.busy) { S.again = true; return; }
+      S.busy = true;
+      status('Reading...');
+      try {
+        const fs = P.fs * P.fsU;
+        if (!(fs > 0)) throw new Error('Enter a sample rate above 0.');
+        S.sig = await plRead(S.file, { ...P, fs });
+        S.sig.fs = fs; S.sig.fc = P.fc * P.fcU;
+        if (S.caps) {   // SigMF with several captures: use the one this window starts in
+          const c = S.caps.filter(c => (c['core:sample_start'] || 0) <= S.sig.start).at(-1) || S.caps[0];
+          S.sig.fc = c['core:frequency']; setForm({ fc: S.sig.fc }); P.fc = +val('pl-fc').value; P.fcU = +val('pl-fcu').value;
+        }
+      } catch (e) { S.sig = null; status(e.message); }
+      S.busy = false;
+      if (S.again) { S.again = false; return load(); }
+    }
+    if (!S.sig || !S.sig.count) { if (S.sig) status('No samples at this position. Check the header size and start time.'); return; }
+    val('pl-out').hidden = false;
+    if (P.swap && S.sig.cx) [S.sig.I, S.sig.Q] = [S.sig.Q, S.sig.I];
+    S.stats = plStats(S.sig);
+    if (P.dc) { const { mI, mQ } = S.stats; for (let i = 0; i < S.sig.count; i++) { S.sig.I[i] -= mI; S.sig.Q[i] -= S.sig.cx ? mQ : 0; } }
+    const { start, count, total, fs } = S.sig;
+    const sec = x => x === 0 ? '0 s' : fmtSI(x, 's');
+    status(`Samples ${start.toLocaleString('en')} to ${(start + count).toLocaleString('en')} of ${total.toLocaleString('en')}, ${sec(start / fs)} to ${sec((start + count) / fs)}.`);
+    S.tv = null; S.fv = null; S.spec = null; S.sg = null;
+    drawStats();
+    await new Promise(r => requestAnimationFrame(r));
+    drawAll();
+  }
+
+  function drawStats() {
+    const st = S.stats, sig = S.sig, tile = (k, v, s = '') => `<div class="tile"><div class="tile-k">${k}</div><div class="tile-v">${v}</div><div class="tile-s">${s}</div></div>`;
+    const dB = x => `${fmt(x, 1)}<small> dBFS</small>`;
+    val('pl-stats').innerHTML = [
+      tile('Samples', sig.count.toLocaleString('en'), `${fmtSI(sig.count / sig.fs, 's')} at ${fmtSI(sig.fs, 'S/s')}`),
+      tile('RMS level', dB(st.rms), `crest factor ${fmt(st.peak - st.rms + (sig.cx ? 0 : 3), 1)} dB`),
+      tile('Peak level', dB(st.peak), sig.int ? `${st.clip.toLocaleString('en')} clipped sample${st.clip === 1 ? '' : 's'}` : 'float input, no clipping check'),
+      tile('DC offset', dB(st.dc), `I ${fmt(st.mI, 4)}${sig.cx ? `, Q ${fmt(st.mQ, 4)}` : ''}`),
+      sig.cx ? tile('I/Q imbalance', `${fmt(st.gain, 2)}<small> dB</small>`, `phase skew ${fmt(st.phase, 2)}°, estimate`) : '',
+    ].join('');
+  }
+
+  // ---- plots
+  const tAxis = () => { const n = S.sig.count; return S.tv || [0, n]; };
+  function drawTime(sel) {
+    const cv = val('pl-time'), F = plFrame(cv), C = plColors(), { ctx, A, dpr } = F, sig = S.sig;
+    const [i0, i1] = tAxis(), fs = sig.fs, t0 = sig.start / fs, mode = P.tview;
+    const comp = (i, which) => {
+      const a = sig.I[i], b = sig.Q[i];
+      if (mode === 'iq') return which ? b : a;
+      if (mode === 'mag') return Math.hypot(a, b);
+      if (mode === 'phase') return Math.atan2(b, a);
+      if (i === 0) return 0;
+      const pa = sig.I[i - 1], pb = sig.Q[i - 1];
+      return Math.atan2(b * pa - a * pb, a * pa + b * pb) * fs / (2 * Math.PI);
+    };
+    const series = mode === 'iq' && sig.cx ? 2 : 1;
+    let lo = Infinity, hi = -Infinity;
+    if (mode === 'phase') { lo = -Math.PI; hi = Math.PI; }
+    else if (mode === 'freq') { lo = sig.cx ? -fs / 2 : 0; hi = fs / 2; }
+    else {
+      const step = Math.max(1, Math.floor((i1 - i0) / 200000));
+      for (let i = i0; i < i1; i += step) for (let s = 0; s < series; s++) { const v = comp(i, s); if (v < lo) lo = v; if (v > hi) hi = v; }
+      if (mode === 'iq') { const m = Math.max(Math.abs(lo), Math.abs(hi)) * 1.08 || 1; lo = -m; hi = m; } else { lo = 0; hi = (hi * 1.08) || 1; }
+    }
+    const [xs, xu] = plSecUnit((i1 - i0) / fs);
+    const yScale = mode === 'freq' ? plHzUnit(hi - lo, 0) : [1, ''];
+    const tags = plAxes(F, C, [t0 + i0 / fs, t0 + i1 / fs], [lo / yScale[0], hi / yScale[0]], [xs, xu], false,
+      { iq: sig.cx ? 'I and Q' : 'amplitude', mag: 'magnitude', phase: 'phase, rad', freq: `frequency, ${yScale[1]}` }[mode]);
+    const X = i => A.x + (i - i0) / Math.max(1, i1 - i0) * A.w, Y = v => A.y + A.h - (v - lo) / (hi - lo) * A.h;
+    ctx.save(); ctx.beginPath(); ctx.rect(A.x, A.y, A.w, A.h); ctx.clip();
+    for (let s = series - 1; s >= 0; s--) {
+      ctx.strokeStyle = s ? C.b : C.a; ctx.fillStyle = ctx.strokeStyle; ctx.lineWidth = 1.2 * dpr;
+      const n = i1 - i0, cols = Math.round(A.w);
+      if (n <= cols * 2 || mode === 'phase') {
+        if (mode === 'phase' || n > cols * 2) {
+          const step = Math.max(1, Math.floor(n / (cols * 4)));
+          for (let i = i0; i < i1; i += step) ctx.fillRect(X(i) - dpr, Y(comp(i, s)) - dpr, 2 * dpr, 2 * dpr);
+        } else {
+          ctx.beginPath();
+          for (let i = i0; i < i1; i++) { const x = X(i), y = Y(comp(i, s)); i === i0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y); }
+          ctx.stroke();
+        }
+      } else {
+        ctx.beginPath();
+        for (let c = 0; c < cols; c++) {
+          const a = i0 + Math.floor(c * n / cols), b = Math.max(a + 1, i0 + Math.floor((c + 1) * n / cols));
+          let mn = Infinity, mx = -Infinity;
+          for (let i = a; i < b; i++) { const v = comp(i, s); if (v < mn) mn = v; if (v > mx) mx = v; }
+          const x = A.x + c + 0.5;
+          ctx.moveTo(x, Y(mx)); ctx.lineTo(x, Y(mn) + dpr);
+        }
+        ctx.lineWidth = dpr; ctx.globalAlpha = series === 2 ? 0.7 : 1; ctx.stroke(); ctx.globalAlpha = 1;
+      }
+    }
+    if (sel) { ctx.fillStyle = C.sel; ctx.globalAlpha = 0.15; ctx.fillRect(Math.min(sel[0], sel[1]), A.y, Math.abs(sel[1] - sel[0]), A.h); ctx.globalAlpha = 1; }
+    ctx.restore();
+    tags();
+    S.timeMap = { A, i0, i1, comp, series, t0, fs, xs, xu, yScale };
+    if (!sel) val('pl-time-read').textContent = 'Drag across the plot to zoom in, double click to zoom out.';
+  }
+
+  function specData() {
+    const key = `${P.nfft}|${P.win}|${P.mode}`;
+    if (!S.spec || S.spec.key !== key) S.spec = { key, ...plSpectrum(S.sig, P.nfft, P.win, P.mode) };
+    return S.spec;
+  }
+  const binHz = (k, nfft) => { const sig = S.sig; return sig.fc + (sig.cx ? (k - nfft / 2) : k) * sig.fs / nfft; };
+  function drawSpec(sel) {
+    const cv = val('pl-spec'), F = plFrame(cv), C = plColors(), { ctx, A, dpr } = F, sig = S.sig, sp = specData(), nfft = P.nfft;
+    const bins = sp.db.length, full = [binHz(0, nfft), binHz(bins - 1, nfft)], fr = S.fv || full;
+    let mx = -Infinity, mn = Infinity;
+    for (const v of sp.db) { if (v > mx) mx = v; if (v < mn) mn = v; }
+    const hi = Math.ceil((mx + 5) / 10) * 10, lo = Math.max(Math.floor((mn - 2) / 10) * 10, hi - 140);
+    const [fs_, fu] = plHzUnit(fr[1] - fr[0], sig.fc);
+    const tags = plAxes(F, C, fr, [lo, hi], [fs_, fu], false, 'dBFS');
+    const X = f => A.x + (f - fr[0]) / (fr[1] - fr[0]) * A.w, Y = v => A.y + A.h - (Math.max(lo, Math.min(hi, v)) - lo) / (hi - lo) * A.h;
+    ctx.save(); ctx.beginPath(); ctx.rect(A.x, A.y, A.w, A.h); ctx.clip();
+    const k0 = Math.max(0, Math.floor((fr[0] - full[0]) / (full[1] - full[0]) * (bins - 1)) - 1), k1 = Math.min(bins - 1, Math.ceil((fr[1] - full[0]) / (full[1] - full[0]) * (bins - 1)) + 1);
+    const cols = Math.round(A.w), nb = k1 - k0 + 1;
+    ctx.beginPath();
+    if (nb <= cols * 2) {
+      for (let k = k0; k <= k1; k++) { const x = X(binHz(k, nfft)), y = Y(sp.db[k]); k === k0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y); }
+    } else {
+      for (let c = 0; c < cols; c++) {
+        const a = k0 + Math.floor(c * nb / cols), b = Math.max(a + 1, k0 + Math.floor((c + 1) * nb / cols));
+        let m = -Infinity; for (let k = a; k < b && k <= k1; k++) if (sp.db[k] > m) m = sp.db[k];
+        c ? ctx.lineTo(A.x + c, Y(m)) : ctx.moveTo(A.x, Y(m));
+      }
+    }
+    ctx.strokeStyle = C.a; ctx.lineWidth = 1.3 * dpr; ctx.stroke();
+    let pk = k0; for (let k = k0; k <= k1; k++) if (sp.db[k] > sp.db[pk]) pk = k;
+    ctx.fillStyle = C.warn; ctx.beginPath(); ctx.arc(X(binHz(pk, nfft)), Y(sp.db[pk]), 3.5 * dpr, 0, 2 * Math.PI); ctx.fill();
+    if (sel) { ctx.fillStyle = C.sel; ctx.globalAlpha = 0.15; ctx.fillRect(Math.min(sel[0], sel[1]), A.y, Math.abs(sel[1] - sel[0]), A.h); ctx.globalAlpha = 1; }
+    ctx.restore();
+    tags();
+    S.specMap = { A, fr, fs_, fu, nfft, bins, full };
+    S.peakText = `Peak ${fmt(binHz(pk, nfft) / fs_, plDec((full[1] - full[0]) / bins / fs_) + 1)} ${fu} at ${fmt(sp.db[pk], 1)} dBFS. ${sp.segs} FFT${sp.segs === 1 ? '' : 's'} ${P.mode === 'peak' ? 'peak held' : 'averaged'}, resolution ${fmtSI(sig.fs / nfft, 'Hz')}.`;
+    val('pl-spec-read').textContent = S.peakText;
+  }
+
+  function drawSg() {
+    const cv = val('pl-sg'), F = plFrame(cv, { l: 56, r: 12, t: 10, b: 28 }), C = plColors(), { ctx, A } = F, sig = S.sig;
+    const rows = Math.max(16, Math.min(Math.round(A.h), 600)), cols = Math.round(A.w), key = `${P.sgnfft}|${rows}|${cols}`;
+    if (!S.sg || S.sg.key !== key) S.sg = { key, ...plSpectrogram(sig, P.sgnfft, rows, cols) };
+    const g = S.sg, top = g.max, bot = top - P.range;
+    const img = ctx.createImageData(g.cols, g.rows);
+    for (let i = 0; i < g.rows * g.cols; i++) {
+      const u = Math.max(0, Math.min(255, Math.round((g.data[i] - bot) / (top - bot) * 255)));
+      img.data[i * 4] = C.lut[u * 3]; img.data[i * 4 + 1] = C.lut[u * 3 + 1]; img.data[i * 4 + 2] = C.lut[u * 3 + 2]; img.data[i * 4 + 3] = 255;
+    }
+    const tmp = document.createElement('canvas'); tmp.width = g.cols; tmp.height = g.rows;
+    tmp.getContext('2d').putImageData(img, 0, 0);
+    const bins = sig.cx ? P.sgnfft : P.sgnfft / 2 + 1, full = [binHz(0, P.sgnfft), binHz(bins - 1, P.sgnfft)];
+    const [fs_, fu] = plHzUnit(full[1] - full[0], sig.fc);
+    const dur = sig.count / sig.fs, [ts, tu] = plSecUnit(dur);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(tmp, A.x, A.y, A.w, A.h);
+    const tags = plAxes(F, C, full, [0, dur / ts], [fs_, fu], true, `time, ${tu}`);
+    tags();
+    S.sgMap = { A, full, fs_, fu, dur, ts, tu, top, bot };
+    val('pl-sg-read').textContent = `Colour scale ${fmt(bot, 0)} to ${fmt(top, 0)} dBFS, resolution ${fmtSI(sig.fs / P.sgnfft, 'Hz')}.`;
+  }
+
+  function drawCon() {
+    const cv = val('pl-con'), C = plColors(), sig = S.sig;
+    const F = plFrame(cv, { l: 44, r: 28, t: 10, b: 28 }), { ctx, A, dpr } = F;
+    if (!sig.cx) { ctx.fillStyle = C.faint; ctx.font = `${13 * dpr}px ${C.font}`; ctx.fillText('Real input: no constellation.', A.x, A.y + 20 * dpr); val('pl-con-read').textContent = ''; return; }
+    const n = sig.count, every = P.every, off = Math.min(P.offset, every - 1);
+    const mags = []; for (let i = off; i < n; i += Math.max(every, Math.floor(n / 20000))) mags.push(Math.hypot(sig.I[i], sig.Q[i]));
+    mags.sort((a, b) => a - b);
+    const R = (mags[Math.floor(mags.length * 0.995)] || 1) * 1.15;
+    const side = Math.min(A.w, A.h), ox = A.x + (A.w - side) / 2, oy = A.y + (A.h - side) / 2, S2 = Math.max(16, Math.round(side));
+    const cnt = new Uint32Array(S2 * S2); let max = 0;
+    for (let i = off; i < n; i += every) {
+      const x = Math.floor((sig.I[i] / R * 0.5 + 0.5) * S2), y = Math.floor((0.5 - sig.Q[i] / R * 0.5) * S2);
+      if (x >= 0 && x < S2 && y >= 0 && y < S2) { const c = ++cnt[y * S2 + x]; if (c > max) max = c; }
+    }
+    const img = ctx.createImageData(S2, S2), lm = Math.log1p(max);
+    for (let i = 0; i < cnt.length; i++) {
+      if (!cnt[i]) continue;
+      const u = Math.max(40, Math.round(Math.log1p(cnt[i]) / lm * 255));
+      img.data[i * 4] = C.lut[u * 3]; img.data[i * 4 + 1] = C.lut[u * 3 + 1]; img.data[i * 4 + 2] = C.lut[u * 3 + 2]; img.data[i * 4 + 3] = 255;
+    }
+    ctx.strokeStyle = C.rule; ctx.lineWidth = 1; ctx.font = `${11 * dpr}px ${C.font}`; ctx.fillStyle = C.faint;
+    ctx.strokeRect(ox, oy, side, side);
+    ctx.beginPath(); ctx.moveTo(ox + side / 2, oy); ctx.lineTo(ox + side / 2, oy + side); ctx.moveTo(ox, oy + side / 2); ctx.lineTo(ox + side, oy + side / 2); ctx.stroke();
+    const tmp = document.createElement('canvas'); tmp.width = S2; tmp.height = S2; tmp.getContext('2d').putImageData(img, 0, 0);
+    ctx.drawImage(tmp, ox, oy, side, side);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    ctx.fillText(`-${fmt(R, 3)}`, ox, oy + side + 6 * dpr); ctx.fillText(fmt(R, 3), ox + side, oy + side + 6 * dpr); ctx.fillText('I', ox + side / 2, oy + side + 6 * dpr);
+    ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.fillText('Q', ox - 6 * dpr, oy + side / 2);
+    const used = Math.ceil((n - off) / every);
+    val('pl-con-read').textContent = `${used.toLocaleString('en')} points, axes ±${fmt(R, 3)} full scale.`;
+  }
+
+  function drawHist() {
+    const cv = val('pl-hist'), F = plFrame(cv), C = plColors(), { ctx, A, dpr } = F, sig = S.sig, B = 201;
+    const hI = new Float64Array(B), hQ = new Float64Array(B);
+    for (let i = 0; i < sig.count; i++) {
+      hI[Math.max(0, Math.min(B - 1, Math.round((sig.I[i] + 1) / 2 * (B - 1))))]++;
+      if (sig.cx) hQ[Math.max(0, Math.min(B - 1, Math.round((sig.Q[i] + 1) / 2 * (B - 1))))]++;
+    }
+    let mx = 1; for (let b = 0; b < B; b++) mx = Math.max(mx, hI[b], hQ[b]);
+    const top = Math.ceil(Math.log10(mx));
+    const tags = plAxes(F, C, [-1, 1], [0, top], [1, 'full scale'], false, 'log10 count');
+    const X = b => A.x + b / (B - 1) * A.w, Y = c => A.y + A.h - (c > 0 ? Math.log10(c) / top : 0) * A.h;
+    for (const [hh, col] of sig.cx ? [[hQ, C.b], [hI, C.a]] : [[hI, C.a]]) {
+      ctx.beginPath();
+      for (let b = 0; b < B; b++) { b ? ctx.lineTo(X(b), Y(hh[b])) : ctx.moveTo(X(b), Y(hh[b])); }
+      ctx.strokeStyle = col; ctx.lineWidth = 1.4 * dpr; ctx.stroke();
+    }
+    tags();
+    val('pl-hist-read').innerHTML = sig.cx ? '<i class="sw" style="--c: var(--accent)"></i>I <i class="sw" style="--c: var(--series-2); margin-left:10px"></i>Q' : '';
+  }
+
+  function drawAll() {
+    if (!S.sig || !S.sig.count) return;
+    drawTime(); drawSpec(); drawSg(); drawCon(); drawHist();
+  }
+
+  // ---- hover readouts and drag to zoom (time and spectrum)
+  function zoomable(cv, draw, getMap, toData, setView, readout) {
+    let x0 = null;
+    const px = e => { const r = cv.getBoundingClientRect(); return (e.clientX - r.left) * (cv.width / r.width); };
+    cv.addEventListener('pointerdown', e => { const m = getMap(); if (!m) return; const x = px(e); if (x >= m.A.x && x <= m.A.x + m.A.w) { x0 = x; cv.setPointerCapture(e.pointerId); } });
+    cv.addEventListener('pointermove', e => {
+      const m = getMap(); if (!m) return;
+      const x = Math.max(m.A.x, Math.min(m.A.x + m.A.w, px(e)));
+      if (x0 !== null) draw([x0, x]);
+      readout(toData(x, m));
+    });
+    cv.addEventListener('pointerup', e => {
+      const m = getMap(); if (x0 === null || !m) return;
+      const x = Math.max(m.A.x, Math.min(m.A.x + m.A.w, px(e)));
+      if (Math.abs(x - x0) > 6) setView(toData(Math.min(x0, x), m), toData(Math.max(x0, x), m));
+      x0 = null; draw();
+    });
+    cv.addEventListener('dblclick', () => { setView(null); draw(); });
+    cv.addEventListener('pointerleave', () => { if (x0 === null) readout(null); });
+  }
+  zoomable(val('pl-time'), sel => S.sig && drawTime(sel), () => S.timeMap,
+    (x, m) => Math.round(m.i0 + (x - m.A.x) / m.A.w * (m.i1 - m.i0)),
+    (a, b) => { S.tv = a === null ? null : [Math.max(0, a), Math.min(S.sig.count, Math.max(a + 2, b))]; },
+    i => {
+      const el = val('pl-time-read'), m = S.timeMap;
+      if (i === null || !m || i < 0 || i >= S.sig.count) { el.textContent = 'Drag across the plot to zoom in, double click to zoom out.'; return; }
+      const v = s => m.comp(i, s), f = x => P.tview === 'freq' ? fmtSI(x, 'Hz', 4) : fmt(x, 4);
+      el.textContent = `t = ${fmt((m.t0 + i / m.fs) / m.xs, 4)} ${m.xu}, sample ${(S.sig.start + i).toLocaleString('en')}: ${m.series === 2 ? `I ${f(v(0))}, Q ${f(v(1))}` : f(v(0))}`;
+    });
+  zoomable(val('pl-spec'), sel => S.sig && drawSpec(sel), () => S.specMap,
+    (x, m) => m.fr[0] + (x - m.A.x) / m.A.w * (m.fr[1] - m.fr[0]),
+    (a, b) => { S.fv = a === null ? null : [a, b]; },
+    f => {
+      const el = val('pl-spec-read'), m = S.specMap;
+      if (f === null || !m) { el.textContent = S.peakText || ''; return; }
+      const k = Math.max(0, Math.min(m.bins - 1, Math.round((f - m.full[0]) / (m.full[1] - m.full[0]) * (m.bins - 1))));
+      el.textContent = `${fmt(f / m.fs_, 6)} ${m.fu}: ${fmt(S.spec.db[k], 1)} dBFS`;
+    });
+  val('pl-sg').addEventListener('pointermove', e => {
+    const m = S.sgMap, cv = val('pl-sg'); if (!m) return;
+    const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) * (cv.width / r.width), y = (e.clientY - r.top) * (cv.height / r.height);
+    if (x < m.A.x || x > m.A.x + m.A.w || y < m.A.y || y > m.A.y + m.A.h) return;
+    const f = m.full[0] + (x - m.A.x) / m.A.w * (m.full[1] - m.full[0]), t = (y - m.A.y) / m.A.h * m.dur;
+    val('pl-sg-read').textContent = `${fmt(f / m.fs_, 6)} ${m.fu}, ${fmt(t / m.ts, 3)} ${m.tu} from the window start`;
+  });
+
+  // ---- inputs
+  const drop = val('pl-drop');
+  val('pl-file').addEventListener('change', e => { if (e.target.files.length) openFiles(e.target.files); });
+  ['dragenter', 'dragover'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove('over'); }));
+  drop.addEventListener('drop', e => { if (e.dataTransfer.files.length) openFiles(e.dataTransfer.files); });
+  let deb = null;
+  const reload = () => { clearTimeout(deb); deb = setTimeout(load, 250); };
+  ['pl-fmt', 'pl-endian', 'pl-swap', 'pl-dc', 'pl-header', 'pl-fs', 'pl-fsu', 'pl-fc', 'pl-fcu', 'pl-start', 'pl-len'].forEach(id => val(id).addEventListener('change', reload));
+  const redraw = fn => () => { readForm(); if (S.sig && S.sig.count) fn(); };
+  val('pl-tview').addEventListener('change', redraw(() => drawTime()));
+  ['pl-nfft', 'pl-win', 'pl-mode'].forEach(id => val(id).addEventListener('change', redraw(() => { S.fv = null; drawSpec(); })));
+  ['pl-sgnfft', 'pl-range'].forEach(id => val(id).addEventListener('change', redraw(() => drawSg())));
+  ['pl-every', 'pl-offset'].forEach(id => val(id).addEventListener('change', redraw(() => drawCon())));
+  const step = dir => {
+    if (!S.sig || S.src !== 'file') return;
+    const fs = S.sig.fs, next = Math.max(0, (S.sig.start + dir * S.sig.count) / fs);
+    if (dir > 0 && S.sig.start + S.sig.count >= S.sig.total) return;
+    val('pl-start').value = +next.toPrecision(12); load();
+  };
+  val('pl-prev').addEventListener('click', () => step(-1));
+  val('pl-next').addEventListener('click', () => step(1));
+
+  const onTheme = () => drawAll();
+  window.addEventListener('fn-theme', onTheme);
+  let rw = 0, rt = null;
+  const ro = new ResizeObserver(() => { const w = view.clientWidth; if (w === rw) return; rw = w; clearTimeout(rt); rt = setTimeout(drawAll, 120); });
+  ro.observe(view);
+
+  status('No recording open yet. The stats and plots appear here once you open one.');
+  return () => { window.removeEventListener('fn-theme', onTheme); ro.disconnect(); clearTimeout(deb); clearTimeout(rt); };
+});
+
+const SDR_RATES = [[960000, '0.96 MS/s'], [1200000, '1.2 MS/s'], [1440000, '1.44 MS/s'], [1920000, '1.92 MS/s'], [2400000, '2.4 MS/s'], [2880000, '2.88 MS/s']];
+const SDR_MODES = {
+  wfm: { label: 'WFM (broadcast FM)', bws: [[180000, '180 kHz']], step: 100000 },
+  nfm: { label: 'NFM', bws: [[6250, '6.25 kHz'], [12500, '12.5 kHz'], [25000, '25 kHz']], step: 12500 },
+  am: { label: 'AM', bws: [[5000, '5 kHz'], [8330, '8.33 kHz'], [10000, '10 kHz']], step: 5000 },
+  usb: { label: 'USB', bws: [[2800, '2.8 kHz']], step: 100 },
+  lsb: { label: 'LSB', bws: [[2800, '2.8 kHz']], step: 100 },
+};
+const SDR_STEPS = [[100, '100 Hz'], [1000, '1 kHz'], [5000, '5 kHz'], [6250, '6.25 kHz'], [8330, '8.33 kHz'], [12500, '12.5 kHz'], [25000, '25 kHz'], [100000, '100 kHz']];
+const SDR_BUF = 131072;   // bytes per USB bulk transfer, about 27 ms at 2.4 MS/s
+const SDR_INFLIGHT = 4;
+const SDR_REC_MAX = 1 << 30;   // 1 GiB of cu8 samples held in memory, about 3.7 min at 2.4 MS/s
+
+// SigMF recording (https://sigmf.org): raw cu8 samples plus a JSON metadata file.
+// A hardware retune during the recording starts a new capture segment.
+function sdrSigmfMeta(rec, info) {
+  return JSON.stringify({
+    global: {
+      'core:datatype': 'cu8',
+      'core:sample_rate': rec.rate,
+      'core:version': '1.0.0',
+      'core:num_channels': 1,
+      'core:recorder': 'frandomnoise WebSDR',
+      'core:hw': info.hw,
+      'core:description': info.description,
+    },
+    captures: rec.captures,
+    annotations: [],
+  }, null, 2);
+}
+function sdrDownload(blob, name) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
 
 route('websdr', view => {
   document.title = 'WebSDR - frandomnoise';
   const hasUSB = 'usb' in navigator;
+  const P = Object.assign({ freq: 100.0e6, mode: 'wfm', bw: 180000, gain: 'auto', rate: 2400000, ppm: 0, sql: -120, vol: 50, step: 100000, direct: false, rtlagc: false, wfRange: 60 }, store('fn-websdr') || {});
+  const opt = (list, v) => list.map(([k, t]) => `<option value="${k}"${String(k) === String(v) ? ' selected' : ''}>${h(t)}</option>`).join('');
+  const gainOpts = [['auto', 'Auto (tuner AGC)'], ...R82XX_GAINS.map(g => [g, `${(g / 10).toFixed(1)} dB`])];
   view.innerHTML = `<div class="page-head"><h1>WebSDR</h1>
-    <p>An RTL-SDR receiver that runs entirely in your browser: WebUSB driver, DSP in a Web Worker, audio through an AudioWorklet.</p></div>
-    <div class="grid grid-2">
-      <div class="panel">
-        <div class="panel-head"><h2>Device</h2><span class="label">${hasUSB ? 'WebUSB available' : 'no WebUSB'}</span></div>
-        <p class="small muted">${hasUSB
-          ? 'Requires a Chromium-based browser over HTTPS. On Linux, unload or blacklist <code>dvb_usb_rtl28xxu</code>. On Windows, install the WinUSB driver (e.g. with Zadig).'
-          : 'This browser does not expose WebUSB. Use a recent Chrome, Edge or another Chromium-based browser on desktop or Android.'}</p>
-        <button class="btn" id="connect" type="button" ${hasUSB ? '' : 'disabled'}>Connect RTL-SDR</button>
-        <dl class="kv" id="dev" style="margin-top:12px"></dl>
+    <p>An RTL-SDR receiver that runs entirely in your browser: WebUSB driver, DSP in a Web Worker, audio through an AudioWorklet. Plug in the dongle, connect, and click the waterfall to tune.</p></div>
+    ${hasUSB ? '' : '<div class="notice" style="margin-bottom:16px">This browser does not expose WebUSB. Use a recent Chrome, Edge or another Chromium-based browser on desktop or Android.</div>'}
+    <section class="panel" style="margin-bottom:16px">
+      <div class="panel-head"><h2>Receiver</h2><span class="label" id="sdr-state">not connected</span></div>
+      <div class="sdr-top">
+        <div class="sdr-freq">
+          <label for="sdr-f">Frequency</label>
+          <div class="sdr-freq-row"><input type="number" step="any" id="sdr-f" value="${+(P.freq / 1e6).toFixed(6)}"><span class="unit">MHz</span></div>
+        </div>
+        <div class="sdr-buttons">
+          <button class="btn" id="sdr-connect" type="button"${hasUSB ? '' : ' disabled'}>Connect RTL-SDR</button>
+          <button class="btn ghost" id="sdr-run" type="button" hidden>Stop</button>
+          <button class="btn ghost" id="sdr-close" type="button" hidden>Disconnect</button>
+          <button class="btn ghost sdr-recbtn" id="sdr-rec" type="button" hidden>Record IQ</button>
+        </div>
       </div>
-      <div class="panel">
-        <div class="panel-head"><h2>Status</h2><span class="label">work in progress</span></div>
-        <ul class="small">
-          <li>RTL2832U + R820T2 WebUSB driver: <span class="draft-badge">pending</span></li>
-          <li>Web Worker DSP (FFT, WFM/NFM/AM/SSB): <span class="draft-badge">pending</span></li>
-          <li>AudioWorklet output: <span class="draft-badge">pending</span></li>
-        </ul>
+      <div class="sdr-recinfo" id="sdr-recinfo" hidden><i class="sdr-dot"></i><span></span></div>
+      <div class="pl-form sdr-form">
+        <div class="field"><label for="sdr-mode">Mode</label><select id="sdr-mode">${opt(Object.entries(SDR_MODES).map(([k, m]) => [k, m.label]), P.mode)}</select></div>
+        <div class="field"><label for="sdr-bw">Bandwidth</label><select id="sdr-bw"></select></div>
+        <div class="field"><label for="sdr-step">Tuning step</label><select id="sdr-step">${opt(SDR_STEPS, P.step)}</select></div>
+        <div class="field"><label for="sdr-gain">Gain</label><select id="sdr-gain">${opt(gainOpts, P.gain)}</select></div>
+        <div class="field"><label for="sdr-rate">Sample rate</label><select id="sdr-rate">${opt(SDR_RATES, P.rate)}</select></div>
+        <div class="field"><label for="sdr-ppm">Frequency correction</label><input type="number" step="1" id="sdr-ppm" value="${P.ppm}"><span class="unit">ppm</span></div>
+        <div class="field"><label for="sdr-sql">Squelch <span id="sdr-sql-v"></span></label><input type="range" min="-120" max="0" step="1" id="sdr-sql" value="${P.sql}"></div>
+        <div class="field"><label for="sdr-vol">Volume <span id="sdr-vol-v"></span></label><input type="range" min="0" max="100" step="1" id="sdr-vol" value="${P.vol}"></div>
+        <div class="pl-checks">
+          <label class="check"><input type="checkbox" id="sdr-direct"${P.direct ? ' checked' : ''}> HF direct sampling (Q branch)</label>
+          <label class="check"><input type="checkbox" id="sdr-rtlagc"${P.rtlagc ? ' checked' : ''}> RTL2832 digital AGC</label>
+        </div>
       </div>
-    </div>`;
-  if (!hasUSB) return;
-  $('#connect').addEventListener('click', async () => {
-    try {
-      const d = await navigator.usb.requestDevice({ filters: RTL_FILTERS });
-      $('#dev').innerHTML = [
-        ['Product', d.productName || '-'], ['Manufacturer', d.manufacturerName || '-'],
-        ['VID:PID', `${d.vendorId.toString(16).padStart(4, '0')}:${d.productId.toString(16).padStart(4, '0')}`],
-        ['Serial', d.serialNumber || '-'],
-      ].map(([k, v]) => `<dt>${k}</dt><dd>${h(v)}</dd>`).join('');
-    } catch (e) {
-      if (e.name !== 'NotFoundError') $('#dev').innerHTML = `<dt>Error</dt><dd>${h(e.message)}</dd>`;
+      <div class="notice" id="sdr-msg" hidden></div>
+      <dl class="kv sdr-kv" id="sdr-dev"></dl>
+    </section>
+    <section class="panel" style="margin-bottom:16px">
+      <div class="panel-head"><h2>Spectrum and waterfall</h2><span class="label" id="sdr-listen"></span></div>
+      <div class="pl-ctl"><label>Waterfall range<select id="sdr-wfr">${opt([[40, '40 dB'], [60, '60 dB'], [80, '80 dB']], P.wfRange)}</select></label></div>
+      <canvas class="sdr-spec" id="sdr-spec"></canvas>
+      <canvas class="sdr-wf" id="sdr-wf"></canvas>
+      <div class="pl-read" id="sdr-read">Click the spectrum or waterfall to tune there, scroll over it to step the frequency.</div>
+    </section>
+    <section class="panel">
+      <div class="panel-head"><h2>Notes</h2><span class="label">setup</span></div>
+      <ul class="small sdr-notes">
+        <li>Needs a Chromium-based browser over HTTPS and an RTL2832U dongle with an R820T, R820T2, R860 or R828D tuner (most RTL-SDRs, including the RTL-SDR Blog V3).</li>
+        <li>Linux: unload or blacklist the DVB driver first (<code>sudo rmmod dvb_usb_rtl28xxu</code>) and allow your user to access the device with a udev rule.</li>
+        <li>Windows: install the WinUSB driver for the dongle, for example with Zadig.</li>
+        <li>The tuner covers about 24 MHz to 1.7 GHz. Below that, dongles with a direct sampling mod (the RTL-SDR Blog V3 has it) receive HF with "HF direct sampling" on and the antenna on the HF input. The RTL-SDR Blog V4 uses its own upconverter for HF, which this driver does not drive.</li>
+        <li>The spectrum is shown in dBFS. Signal levels are relative to the ADC full scale, not calibrated in dBm.</li>
+      </ul>
+    </section>`;
+
+  const $v = id => $('#' + id);
+  const S = { rtl: null, worker: null, ctx: null, node: null, running: false, center: 0, offset: 0, rate: P.rate, seq: 0, done: 0, drops: 0, bytes: 0, t0: 0, spec: null, wf: null, level: -200 };
+  const msg = (t, warn = true) => { const m = $v('sdr-msg'); m.hidden = !t; m.textContent = t || ''; m.classList.toggle('sdr-info', !warn); };
+  const save = () => store('fn-websdr', P);
+  const queue = (() => { let q = Promise.resolve(); return fn => (q = q.then(fn, fn)); })();   // serialise USB control traffic
+
+  function fillBw() {
+    const m = SDR_MODES[P.mode];
+    if (!m.bws.some(([v]) => v === P.bw)) P.bw = m.bws[Math.min(1, m.bws.length - 1)][0];
+    $v('sdr-bw').innerHTML = opt(m.bws, P.bw);
+    $v('sdr-bw').disabled = m.bws.length < 2;
+  }
+  fillBw();
+  const showSliders = () => {
+    $v('sdr-sql-v').textContent = P.sql <= -120 ? '(off)' : `(${P.sql} dBFS)`;
+    $v('sdr-vol-v').textContent = `(${P.vol} %)`;
+  };
+  showSliders();
+
+  function workerCfg() { return { fs: S.rate, offset: S.offset, mode: P.mode, bw: P.bw, sql: P.sql <= -120 ? -1e9 : P.sql, vol: (P.vol / 100) ** 2 * 2, nfft: 2048, fps: 25 }; }
+  const pushCfg = () => S.worker && S.worker.postMessage({ type: 'config', cfg: workerCfg() });
+
+  function listenText() {
+    const f = P.freq;
+    $v('sdr-listen').textContent = `${(f / 1e6).toFixed(f % 1000 ? 4 : 3)} MHz ${P.mode.toUpperCase()}`;
+  }
+  listenText();
+
+  // Tune to f: move only the digital offset when the channel stays inside the band and
+  // off the DC spike, otherwise retune the hardware with the channel at +rate/8.
+  async function tune(f, force) {
+    P.freq = Math.round(f);
+    $v('sdr-f').value = +(P.freq / 1e6).toFixed(6);
+    save(); listenText();
+    if (!S.rtl) return;
+    const half = P.bw / 2, off = P.freq - S.center, edge = S.rate * 0.45;
+    if (!force && S.center && Math.abs(off) + half < edge && Math.abs(off) > half + 5000) { S.offset = off; pushCfg(); return; }
+    const center = Math.max(0, P.freq - Math.round(S.rate / 8));
+    if (!P.direct && center < 24e6) msg('Below about 24 MHz the tuner cannot follow. Turn on HF direct sampling if your dongle supports it.');
+    else msg('');
+    S.center = center; S.offset = P.freq - center; pushCfg();
+    if (S.rec) {   // new SigMF capture segment; one at the same sample index is replaced
+      const cap = { 'core:sample_start': S.rec.bytes / 2, 'core:frequency': center, 'core:datetime': new Date().toISOString() }, list = S.rec.captures;
+      if (list.at(-1)['core:sample_start'] === cap['core:sample_start']) list[list.length - 1] = cap; else list.push(cap);
     }
+    await queue(async () => {
+      try { await S.rtl.setCenter(center); if (!P.direct && S.rtl.tuner && !S.rtl.tuner.hasLock) msg(`The tuner PLL did not lock at ${(center / 1e6).toFixed(3)} MHz.`); }
+      catch (e) { msg(e.message); }
+    });
+  }
+
+  async function applyHw() {
+    if (!S.rtl) return;
+    await queue(async () => {
+      const r = S.rtl;
+      r.ppm = P.ppm;
+      if (!!r.direct !== P.direct) await r.setDirect(P.direct);
+      S.rate = await r.setSampleRate(P.rate);
+      await r.setRtlAgc(P.rtlagc);
+      if (!P.direct) await r.setGain(P.gain === 'auto' ? null : +P.gain);
+      await r.resetBuffer();
+    });
+    pushCfg();
+    await tune(P.freq, true);
+  }
+
+  async function startAudio() {
+    if (S.ctx) { await S.ctx.resume(); return; }
+    let ctx;
+    try { ctx = new AudioContext({ sampleRate: 48000, latencyHint: 'playback' }); } catch (e) { ctx = new AudioContext({ latencyHint: 'playback' }); }
+    const url = URL.createObjectURL(new Blob([`(${sdrWorklet.toString()})();`], { type: 'text/javascript' }));
+    await ctx.audioWorklet.addModule(url);
+    URL.revokeObjectURL(url);
+    const node = new AudioWorkletNode(ctx, 'sdr-out', { numberOfInputs: 0, outputChannelCount: [2] });
+    node.connect(ctx.destination);
+    const ch = new MessageChannel();
+    node.port.postMessage({ port: ch.port2 }, [ch.port2]);
+    S.worker.postMessage({ type: 'port', port: ch.port1 }, [ch.port1]);
+    S.ctx = ctx; S.node = node;
+    await ctx.resume();
+  }
+
+  function startWorker() {
+    if (S.worker) return;
+    const url = URL.createObjectURL(new Blob([`(${sdrDsp.toString()})(self);`], { type: 'text/javascript' }));
+    S.worker = new Worker(url);
+    URL.revokeObjectURL(url);
+    S.worker.onmessage = e => {
+      const m = e.data;
+      if (m.type !== 'frame') return;
+      S.done = m.done; S.level = m.level; S.open = m.open;
+      if (m.spec) { S.spec = S.spec && S.spec.length === m.spec.length ? S.spec.map((v, i) => v * 0.6 + m.spec[i] * 0.4) : m.spec; drawSpec(); addWfRow(m.spec); }
+    };
+    pushCfg();
+  }
+
+  async function pump() {
+    while (S.running) {
+      let d;
+      try { d = await S.rtl.readBulk(SDR_BUF); }
+      catch (e) { if (S.running) { msg(`Streaming stopped: ${e.message}`); stop(); } return; }
+      if (!S.running) return;
+      S.bytes += d.byteLength;
+      if (S.rec) {
+        S.rec.chunks.push(d.buffer.slice(d.byteOffset, d.byteOffset + d.byteLength)); S.rec.bytes += d.byteLength;
+        if (S.rec.bytes >= SDR_REC_MAX) finishRec('The recording reached the 1 GiB limit and was saved.');
+      }
+      if (S.seq - S.done > 12) { S.drops++; continue; }   // the worker is behind: drop instead of piling up latency
+      const buf = d.buffer.slice(d.byteOffset, d.byteOffset + d.byteLength);
+      S.worker.postMessage({ type: 'iq', buf, seq: ++S.seq }, [buf]);
+    }
+  }
+
+  async function start() {
+    startWorker();
+    await startAudio();
+    await applyHw();
+    S.running = true; S.t0 = performance.now(); S.bytes = 0; S.drops = 0;
+    for (let i = 0; i < SDR_INFLIGHT; i++) pump();
+    $v('sdr-run').textContent = 'Stop'; $v('sdr-run').hidden = false;
+    $v('sdr-rec').hidden = false;
+    $v('sdr-state').textContent = 'receiving';
+  }
+  function stop() {
+    if (S.rec) finishRec();
+    S.running = false;
+    $v('sdr-rec').hidden = true;
+    if (S.node) S.node.port.postMessage({ flush: true });
+    if (S.ctx) S.ctx.suspend();
+    $v('sdr-run').textContent = 'Start';
+    $v('sdr-state').textContent = S.rtl ? 'stopped' : 'not connected';
+  }
+  function startRec() {
+    if (!S.running || S.rec) return;
+    const now = new Date();
+    S.rec = { chunks: [], bytes: 0, rate: S.rate, t0: now, center: S.center, captures: [{ 'core:sample_start': 0, 'core:frequency': S.center, 'core:datetime': now.toISOString() }] };
+    $v('sdr-rec').textContent = 'Stop recording';
+    $v('sdr-rec').classList.add('on');
+    $v('sdr-recinfo').hidden = false;
+    recInfo();
+  }
+  function finishRec(note) {
+    const rec = S.rec; if (!rec) return;
+    S.rec = null;
+    $v('sdr-rec').textContent = 'Record IQ';
+    $v('sdr-rec').classList.remove('on');
+    $v('sdr-recinfo').hidden = true;
+    if (!rec.bytes) return;
+    const stamp = rec.t0.toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
+    const base = `websdr_${Math.round(rec.center)}Hz_${Math.round(rec.rate)}sps_${stamp}`;
+    const gain = P.direct ? 'direct sampling' : P.gain === 'auto' ? 'tuner AGC' : `${(P.gain / 10).toFixed(1)} dB`;
+    const meta = sdrSigmfMeta(rec, {
+      hw: `RTL2832U with ${S.rtl && S.rtl.tuner ? S.rtl.tuner.chip : 'R82xx'} tuner`,
+      description: `Recorded in the browser. Gain ${gain}, frequency correction ${P.ppm} ppm${P.direct ? ', HF direct sampling (Q branch)' : ''}. Listening to ${(P.freq / 1e6).toFixed(4)} MHz ${P.mode.toUpperCase()} when the recording started.`,
+    });
+    sdrDownload(new Blob(rec.chunks, { type: 'application/octet-stream' }), base + '.sigmf-data');
+    setTimeout(() => sdrDownload(new Blob([meta], { type: 'application/json' }), base + '.sigmf-meta'), 400);
+    msg(note || `Saved ${base}.sigmf-data and .sigmf-meta (${fmtSI(rec.bytes, 'B')}). Open both in the Plotter to look at them.`, !!note);
+  }
+  function recInfo() {
+    if (!S.rec) return;
+    const secs = S.rec.bytes / 2 / S.rec.rate;
+    $v('sdr-recinfo').lastElementChild.textContent = `Recording IQ at ${(S.rec.rate / 1e6).toFixed(2)} MS/s: ${secs.toFixed(1)} s, ${fmtSI(S.rec.bytes, 'B')} of the 1 GiB limit`;
+  }
+  $v('sdr-rec').addEventListener('click', () => (S.rec ? finishRec() : startRec()));
+
+  async function disconnect() {
+    stop();
+    await sleep(100);
+    if (S.rtl) await S.rtl.close();
+    S.rtl = null; S.center = 0;
+    $v('sdr-run').hidden = true; $v('sdr-close').hidden = true; $v('sdr-connect').hidden = false;
+    $v('sdr-state').textContent = 'not connected';
+    $v('sdr-dev').innerHTML = '';
+  }
+
+  if (hasUSB) $v('sdr-connect').addEventListener('click', async () => {
+    let dev;
+    try { dev = await navigator.usb.requestDevice({ filters: RTL_FILTERS }); }
+    catch (e) { if (e.name !== 'NotFoundError') msg(e.message); return; }
+    msg(''); $v('sdr-state').textContent = 'connecting';
+    $v('sdr-connect').disabled = true;
+    const rtl = new RtlSdr(dev); rtl.ppm = P.ppm;
+    try {
+      await rtl.open();
+      S.rtl = rtl;
+      $v('sdr-dev').innerHTML = [['Device', dev.productName || 'RTL2832U'], ['Maker', dev.manufacturerName || '-'], ['Tuner', rtl.tuner.chip === 'R828D' ? 'R828D' : 'R820T / R820T2 / R860'],
+        ['Serial', dev.serialNumber || '-']].map(([k, v]) => `<dt>${k}</dt><dd>${h(v)}</dd>`).join('');
+      $v('sdr-connect').hidden = true; $v('sdr-close').hidden = false;
+      await start();
+    } catch (e) {
+      msg(e.message); $v('sdr-state').textContent = 'not connected';
+      await rtl.close();
+    }
+    $v('sdr-connect').disabled = false;
   });
+  $v('sdr-run').addEventListener('click', () => (S.running ? stop() : start()));
+  $v('sdr-close').addEventListener('click', disconnect);
+  const onUsbGone = e => { if (S.rtl && e.device === S.rtl.dev) { msg('The dongle was unplugged.'); disconnect(); } };
+  if (hasUSB) navigator.usb.addEventListener('disconnect', onUsbGone);
+
+  // ---- controls
+  $v('sdr-f').addEventListener('change', () => { const f = parseFloat($v('sdr-f').value) * 1e6; if (Number.isFinite(f) && f > 0) tune(f); });
+  $v('sdr-mode').addEventListener('change', () => {
+    P.mode = $v('sdr-mode').value; fillBw(); P.bw = +$v('sdr-bw').value;
+    P.step = SDR_MODES[P.mode].step; $v('sdr-step').value = P.step;
+    save(); pushCfg(); listenText(); tune(P.freq);
+  });
+  $v('sdr-bw').addEventListener('change', () => { P.bw = +$v('sdr-bw').value; save(); pushCfg(); tune(P.freq); });
+  $v('sdr-step').addEventListener('change', () => { P.step = +$v('sdr-step').value; save(); });
+  $v('sdr-gain').addEventListener('change', () => { P.gain = $v('sdr-gain').value; save(); if (S.rtl && !P.direct) queue(() => S.rtl.setGain(P.gain === 'auto' ? null : +P.gain)).catch(e => msg(e.message)); });
+  $v('sdr-sql').addEventListener('input', () => { P.sql = +$v('sdr-sql').value; showSliders(); save(); pushCfg(); });
+  $v('sdr-vol').addEventListener('input', () => { P.vol = +$v('sdr-vol').value; showSliders(); save(); pushCfg(); });
+  $v('sdr-wfr').addEventListener('change', () => { P.wfRange = +$v('sdr-wfr').value; save(); });
+  const restart = async () => { if (!S.rtl) return; const was = S.running; stop(); await sleep(60); if (was) await start(); else await applyHw(); };
+  $v('sdr-rate').addEventListener('change', () => { P.rate = +$v('sdr-rate').value; save(); restart(); });
+  $v('sdr-ppm').addEventListener('change', () => { P.ppm = Math.round(parseFloat($v('sdr-ppm').value) || 0); save(); restart(); });
+  $v('sdr-direct').addEventListener('change', () => { P.direct = $v('sdr-direct').checked; save(); restart(); });
+  $v('sdr-rtlagc').addEventListener('change', () => { P.rtlagc = $v('sdr-rtlagc').checked; save(); if (S.rtl) queue(() => S.rtl.setRtlAgc(P.rtlagc)); });
+
+  // ---- spectrum and waterfall (shared x axis: same frame padding)
+  const PAD = { l: 56, r: 12, t: 10, b: 28 }, WPAD = { l: 56, r: 12, t: 0, b: 6 };
+  const fRange = () => { const c = S.center || P.freq - S.rate / 8; return [c - S.rate / 2, c + S.rate / 2]; };
+  function drawSpec() {
+    const cv = $v('sdr-spec'), F = plFrame(cv, PAD), C = plColors(), { ctx, A, dpr } = F;
+    const fr = fRange(), [fs_, fu] = plHzUnit(fr[1] - fr[0], fr[0]);
+    const tags = plAxes(F, C, fr, [-110, -10], [fs_, fu], false, 'dBFS');
+    const X = f => A.x + (f - fr[0]) / (fr[1] - fr[0]) * A.w, Y = v => A.y + A.h - (Math.max(-110, Math.min(-10, v)) + 110) / 100 * A.h;
+    ctx.save(); ctx.beginPath(); ctx.rect(A.x, A.y, A.w, A.h); ctx.clip();
+    const x0 = X(P.freq - P.bw / 2), x1 = X(P.freq + P.bw / 2);
+    ctx.fillStyle = C.a; ctx.globalAlpha = 0.14; ctx.fillRect(x0, A.y, Math.max(2 * dpr, x1 - x0), A.h); ctx.globalAlpha = 1;
+    ctx.strokeStyle = C.warn; ctx.lineWidth = 1.5 * dpr; ctx.beginPath(); ctx.moveTo(X(P.freq), A.y); ctx.lineTo(X(P.freq), A.y + A.h); ctx.stroke();
+    if (S.spec) {
+      const n = S.spec.length, cols = Math.round(A.w);
+      ctx.beginPath();
+      for (let c = 0; c < cols; c++) {
+        const a = Math.floor(c * n / cols), b = Math.max(a + 1, Math.floor((c + 1) * n / cols));
+        let m = -200; for (let k = a; k < b; k++) if (S.spec[k] > m) m = S.spec[k];
+        c ? ctx.lineTo(A.x + c, Y(m)) : ctx.moveTo(A.x, Y(m));
+      }
+      ctx.strokeStyle = C.a; ctx.lineWidth = 1.2 * dpr; ctx.stroke();
+    }
+    ctx.restore(); tags();
+    S.specMap = { A, fr };
+    recInfo();
+    const secs = (performance.now() - S.t0) / 1000;
+    if (S.running && secs > 1) {
+      const rate = S.bytes / 2 / secs;
+      $v('sdr-state').textContent = `receiving, ${(rate / 1e6).toFixed(2)} MS/s${S.drops ? `, ${S.drops} buffers dropped` : ''}`;
+    }
+    if (!S.hover && S.running) $v('sdr-read').textContent = `Channel level ${fmt(S.level, 1)} dBFS${P.sql > -120 ? (S.open ? ', squelch open' : ', squelch closed') : ''}. Click to tune, scroll to step.`;
+  }
+  function addWfRow(row) {
+    const cv = $v('sdr-wf'), dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+    const W = Math.max(1, Math.round(r.width * dpr)), H = Math.max(1, Math.round(r.height * dpr));
+    if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; S.wf = null; }
+    const A = { x: WPAD.l * dpr, y: WPAD.t * dpr, w: Math.max(10, W - (WPAD.l + WPAD.r) * dpr), h: Math.max(10, H - (WPAD.t + WPAD.b) * dpr) };
+    const cols = Math.round(A.w), rows = Math.round(A.h);
+    if (!S.wf || S.wf.width !== cols || S.wf.height !== rows) { S.wf = document.createElement('canvas'); S.wf.width = cols; S.wf.height = rows; }
+    const C = plColors(), w = S.wf.getContext('2d');
+    w.drawImage(S.wf, 0, 1);
+    const sorted = Float32Array.from(row).sort(), floor = sorted[Math.floor(sorted.length * 0.2)] - 3;
+    S.wfFloor = S.wfFloor === undefined ? floor : S.wfFloor * 0.9 + floor * 0.1;
+    const lo = S.wfFloor, span = P.wfRange, img = w.createImageData(cols, 1), n = row.length;
+    for (let c = 0; c < cols; c++) {
+      const a = Math.floor(c * n / cols), b = Math.max(a + 1, Math.floor((c + 1) * n / cols));
+      let m = -200; for (let k = a; k < b; k++) if (row[k] > m) m = row[k];
+      const u = Math.max(0, Math.min(255, Math.round((m - lo) / span * 255)));
+      img.data[c * 4] = C.lut[u * 3]; img.data[c * 4 + 1] = C.lut[u * 3 + 1]; img.data[c * 4 + 2] = C.lut[u * 3 + 2]; img.data[c * 4 + 3] = 255;
+    }
+    w.putImageData(img, 0, 0);
+    const ctx = cv.getContext('2d');
+    ctx.clearRect(0, 0, W, H);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(S.wf, A.x, A.y, A.w, A.h);
+    const fr = fRange(), X = f => A.x + (f - fr[0]) / (fr[1] - fr[0]) * A.w;
+    ctx.strokeStyle = C.warn; ctx.lineWidth = dpr; ctx.setLineDash([4 * dpr, 4 * dpr]);
+    ctx.beginPath(); ctx.moveTo(X(P.freq), A.y); ctx.lineTo(X(P.freq), A.y + A.h); ctx.stroke(); ctx.setLineDash([]);
+    S.wfMap = { A, fr };
+  }
+  for (const id of ['sdr-spec', 'sdr-wf']) {
+    const cv = $v(id), map = () => (id === 'sdr-spec' ? S.specMap : S.wfMap);
+    const fAt = e => { const m = map(); if (!m) return null; const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) * (cv.width / r.width); if (x < m.A.x || x > m.A.x + m.A.w) return null; return m.fr[0] + (x - m.A.x) / m.A.w * (m.fr[1] - m.fr[0]); };
+    cv.addEventListener('click', e => { const f = fAt(e); if (f === null) return; tune(Math.round(f / P.step) * P.step); });
+    cv.addEventListener('pointermove', e => { const f = fAt(e); S.hover = f !== null; if (f !== null) $v('sdr-read').textContent = `${(f / 1e6).toFixed(4)} MHz, click to tune here`; });
+    cv.addEventListener('pointerleave', () => { S.hover = false; });
+    cv.addEventListener('wheel', e => { if (!S.rtl) return; e.preventDefault(); tune(Math.round(P.freq / P.step) * P.step + (e.deltaY < 0 ? P.step : -P.step)); }, { passive: false });
+  }
+  drawSpec();
+  const onTheme = () => drawSpec();
+  window.addEventListener('fn-theme', onTheme);
+
+  return () => {
+    window.removeEventListener('fn-theme', onTheme);
+    if (hasUSB) navigator.usb.removeEventListener('disconnect', onUsbGone);
+    S.running = false;
+    if (S.worker) S.worker.terminate();
+    if (S.ctx) S.ctx.close();
+    if (S.rtl) S.rtl.close();
+  };
 });
 
 navigate();

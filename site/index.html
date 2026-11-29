@@ -3602,19 +3602,26 @@ class RtlSdr {
       await this.initBaseband();
       step = 'detecting the tuner';
       await this.repeater(true);
-      for (const [addr, chip, xtal] of [[0x34, 'R820T', RTL_XTAL], [0x74, 'R828D', 16000000]]) {
+      const probes = [
+        [0x34, 0x69, () => new R82xx(this, 0x34, 'R820T', RTL_XTAL)],
+        [0x74, 0x69, () => new R82xx(this, 0x74, 'R828D', 16000000)],
+        [0xc6, 0xa3, () => new Fc0013(this)],
+      ];
+      for (const [addr, check, make] of probes) {
         try {
           await this.i2cWrite(addr, [0x00]);
           const v = await this.i2cRead(addr, 1);
-          if (v[0] === 0x69) { this.tuner = new R82xx(this, addr, chip, xtal); break; }
+          if (v[0] === check) { this.tuner = make(); break; }
         } catch (e) { /* no tuner at this address */ }
       }
-      if (!this.tuner) { await this.repeater(false); throw new Error('Tuner not supported. This driver handles the R820T, R820T2, R860 and R828D tuners.'); }
+      if (!this.tuner) { await this.repeater(false); throw new Error('Tuner not supported. This driver handles the Rafael Micro R820T, R820T2, R860 and R828D and the Fitipower FC0013.'); }
       step = 'setting up the tuner';
-      await this.demodWrite(1, 0xb1, 0x1a);   // disable Zero-IF mode
-      await this.demodWrite(0, 0x08, 0x4d);   // only enable the In-phase ADC input
-      await this.setIfFreq(R82XX_IF);
-      await this.demodWrite(1, 0x15, 0x01);   // enable spectrum inversion
+      if (this.tuner.ifMode) {   // R82xx: low IF of 3.57 MHz on the I branch
+        await this.demodWrite(1, 0xb1, 0x1a);   // disable Zero-IF mode
+        await this.demodWrite(0, 0x08, 0x4d);   // only enable the In-phase ADC input
+        await this.setIfFreq(R82XX_IF);
+        await this.demodWrite(1, 0x15, 0x01);   // enable spectrum inversion
+      }   // FC0013: zero IF on both ADCs, as set up by initBaseband
       await this.tuner.init();
       await this.repeater(false);
     } catch (e) {
@@ -3695,11 +3702,17 @@ class RtlSdr {
       this.direct = 2;
     } else {
       this.direct = 0;
+      if (this.tuner && this.tuner.ifMode) {
+        await this.demodWrite(1, 0xb1, 0x1a);
+        await this.demodWrite(0, 0x08, 0x4d);
+        await this.setIfFreq(R82XX_IF);
+        await this.demodWrite(1, 0x15, 0x01);
+      } else {
+        await this.setIfFreq(0);
+        await this.demodWrite(0, 0x08, 0xcd);   // I and Q ADC inputs
+        await this.demodWrite(1, 0xb1, 0x1b);   // Zero-IF mode
+      }
       await this.demodWrite(0, 0x06, 0x80);
-      await this.demodWrite(1, 0xb1, 0x1a);
-      await this.demodWrite(0, 0x08, 0x4d);
-      await this.setIfFreq(R82XX_IF);
-      await this.demodWrite(1, 0x15, 0x01);
     }
   }
 
@@ -3718,9 +3731,104 @@ class RtlSdr {
   }
 }
 
+// Fitipower FC0013 (port of librtlsdr tuner_fc0013.c). Zero IF, crystal shared with the RTL2832U.
+const FC0013_GAINS = [-99, -73, -65, -63, -60, -58, -54, 58, 61, 63, 65, 67, 68, 70, 71, 179, 181, 182, 184, 186, 188, 191, 197];
+const FC0013_LNA = [[-99, 0x02], [-73, 0x03], [-65, 0x05], [-63, 0x04], [-63, 0x00], [-60, 0x07], [-58, 0x01], [-54, 0x06],
+  [58, 0x0f], [61, 0x0e], [63, 0x0d], [65, 0x0c], [67, 0x0b], [68, 0x0a], [70, 0x09], [71, 0x08],
+  [179, 0x17], [181, 0x16], [182, 0x15], [184, 0x14], [186, 0x13], [188, 0x12], [191, 0x11], [197, 0x10]];
+class Fc0013 {
+  constructor(rtl) { this.rtl = rtl; this.addr = 0xc6; this.chip = 'FC0013'; this.label = 'Fitipower FC0013'; this.ifMode = false; this.gains = FC0013_GAINS; this.hasLock = true; }
+  get xtal() { return RTL_XTAL * (1 + this.rtl.ppm / 1e6); }
+  async i2c(fn) {   // retry with the I2C repeater re-opened, as for the R82xx
+    for (let t = 1; ; t++) {
+      try { return await fn(); }
+      catch (e) { if (t >= 3) throw e; await sleep(5 * t); try { await this.rtl.repeater(true); } catch (e2) {} }
+    }
+  }
+  async wr(reg, val) {
+    try { await this.i2c(() => this.rtl.i2cWrite(this.addr, [reg, val & 0xff])); }
+    catch (e) { throw new Error(`${e.message}, tuner register 0x${reg.toString(16)}`); }
+  }
+  async rd(reg) {
+    return this.i2c(async () => { await this.rtl.i2cWrite(this.addr, [reg]); return (await this.rtl.i2cRead(this.addr, 1))[0]; });
+  }
+  async init() {
+    const reg = [0x00, 0x09, 0x16, 0x00, 0x00, 0x17, 0x02, 0x0a, 0xff, 0x6e, 0xb8, 0x82, 0xfc, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x50, 0x01];
+    reg[0x07] |= 0x20;   // 28.8 MHz crystal
+    reg[0x0c] |= 0x02;   // dual master
+    for (let i = 1; i < reg.length; i++) await this.wr(i, reg[i]);
+  }
+  async setVhfTrack(freq) {
+    const t = (await this.rd(0x1d)) & 0xe3;
+    const v = freq <= 177.5e6 ? 0x1c : freq <= 184.5e6 ? 0x18 : freq <= 191.5e6 ? 0x14 : freq <= 198.5e6 ? 0x10
+      : freq <= 205.5e6 ? 0x0c : freq <= 219.5e6 ? 0x08 : freq < 300e6 ? 0x04 : 0x1c;
+    await this.wr(0x1d, t | v);
+  }
+  async setFreq(freq) {
+    const xd2 = Math.floor(this.xtal / 2);
+    await this.setVhfTrack(freq);
+    let t;
+    if (freq < 300e6) {   // VHF filter on, UHF and GPS off
+      t = await this.rd(0x07); await this.wr(0x07, t | 0x10);
+      t = await this.rd(0x14); await this.wr(0x14, t & 0x1f);
+    } else if (freq <= 862e6) {   // UHF
+      t = await this.rd(0x07); await this.wr(0x07, t & 0xef);
+      t = await this.rd(0x14); await this.wr(0x14, (t & 0x1f) | 0x40);
+    } else {   // GPS band
+      t = await this.rd(0x07); await this.wr(0x07, t & 0xef);
+      t = await this.rd(0x14); await this.wr(0x14, (t & 0x1f) | 0x20);
+    }
+    const table = [[37084000, 96, 0x82, 0x00], [55625000, 64, 0x02, 0x02], [74167000, 48, 0x42, 0x00], [111250000, 32, 0x82, 0x02],
+      [148334000, 24, 0x22, 0x00], [222500000, 16, 0x42, 0x02], [296667000, 12, 0x12, 0x00], [445000000, 8, 0x22, 0x02],
+      [593334000, 6, 0x0a, 0x00], [950000000, 4, 0x12, 0x02], [Infinity, 2, 0x0a, 0x02]];
+    const [, multi, r5, r6] = table.find(([lim]) => freq < lim);
+    const reg = [0, 0, 0, 0, 0, r5, r6], fvco = freq * multi;
+    let vcoSelect = false;
+    if (fvco >= 3060000000) { reg[6] |= 0x08; vcoSelect = true; }
+    let xdiv = Math.floor(fvco / xd2);
+    if (fvco - xdiv * xd2 >= Math.floor(xd2 / 2)) xdiv++;
+    let pm = Math.floor(xdiv / 8), am = xdiv - 8 * pm;
+    if (am < 2) { am += 8; pm--; }
+    if (pm > 31) { reg[1] = am + 8 * (pm - 31); reg[2] = 31; } else { reg[1] = am; reg[2] = pm; }
+    if (reg[1] > 15 || reg[2] < 0x0b) throw new Error(`No FC0013 PLL setting for ${(freq / 1e6).toFixed(3)} MHz.`);
+    reg[6] |= 0x20;   // fix clock out
+    let xin = Math.floor((fvco - Math.floor(fvco / xd2) * xd2) / 1000) & 0xffff;
+    xin = Math.floor((xin << 15) / Math.floor(xd2 / 1000)) & 0xffff;
+    if (xin >= 16384) xin = (xin + 32768) & 0xffff;
+    reg[3] = xin >> 8; reg[4] = xin & 0xff;
+    reg[6] = (reg[6] & 0x3f) | 0x80;   // 6 MHz bandwidth, as librtlsdr uses
+    reg[5] |= 0x07;   // modified for the Realtek demodulator
+    for (let i = 1; i <= 6; i++) await this.wr(i, reg[i]);
+    t = await this.rd(0x11);
+    await this.wr(0x11, multi === 64 ? t | 0x04 : t & 0xfb);
+    await this.wr(0x0e, 0x80);   // VCO calibration
+    await this.wr(0x0e, 0x00);
+    await this.wr(0x0e, 0x00);
+    t = (await this.rd(0x0e)) & 0x3f;
+    if (vcoSelect ? t > 0x3c : t < 0x02) {   // the other VCO is needed: re-calibrate
+      reg[6] = vcoSelect ? reg[6] & ~0x08 : reg[6] | 0x08;
+      await this.wr(0x06, reg[6]);
+      await this.wr(0x0e, 0x80);
+      await this.wr(0x0e, 0x00);
+    }
+    this.lastRegs = reg.slice(1);
+    return true;
+  }
+  async setGain(tenths) {
+    let t = await this.rd(0x0d);
+    await this.wr(0x0d, tenths === null ? t & ~0x08 : t | 0x08);   // AGC or manual
+    await this.wr(0x13, 0x0a);   // fixed IF gain
+    if (tenths === null) return;
+    t = (await this.rd(0x14)) & 0xe0;
+    const e = FC0013_LNA.find(([g], i) => g >= tenths || i === FC0013_LNA.length - 1);
+    await this.wr(0x14, t | e[1]);
+  }
+}
+
 class R82xx {
   constructor(rtl, addr, chip, xtal) {
-    this.rtl = rtl; this.addr = addr; this.chip = chip; this.xtal0 = xtal;
+    this.rtl = rtl; this.addr = addr; this.chip = chip; this.xtal0 = xtal; this.ifMode = true; this.gains = R82XX_GAINS;
+    this.label = chip === 'R828D' ? 'Rafael Micro R828D' : 'Rafael Micro R820T / R820T2 / R860';
     this.regs = R82XX_INIT.slice(); this.intFreq = R82XX_IF; this.hasLock = false; this.filCal = 0;
   }
   get xtal() { return this.xtal0 * (1 + this.rtl.ppm / 1e6); }
@@ -4850,7 +4958,8 @@ route('websdr', view => {
   const hasUSB = 'usb' in navigator;
   const P = Object.assign({ freq: 100.0e6, mode: 'wfm', bw: 180000, gain: 'auto', rate: 2400000, ppm: 0, sql: -120, vol: 50, step: 100000, direct: false, rtlagc: false, wfRange: 60, zoom: 1 }, store('fn-websdr') || {});
   const opt = (list, v) => list.map(([k, t]) => `<option value="${k}"${String(k) === String(v) ? ' selected' : ''}>${h(t)}</option>`).join('');
-  const gainOpts = [['auto', 'Auto (tuner AGC)'], ...R82XX_GAINS.map(g => [g, `${(g / 10).toFixed(1)} dB`])];
+  const gainList = gains => [['auto', 'Auto (tuner AGC)'], ...gains.map(g => [g, `${(g / 10).toFixed(1)} dB`])];
+  const gainOpts = gainList(R82XX_GAINS);
   view.innerHTML = `<div class="page-head"><h1>WebSDR</h1>
     <p>An RTL-SDR receiver that runs entirely in your browser: WebUSB driver, DSP in a Web Worker, audio through an AudioWorklet. Plug in the dongle, connect, and click the waterfall to tune.</p></div>
     ${hasUSB ? '' : '<div class="notice" style="margin-bottom:16px">This browser does not expose WebUSB. Use a recent Chrome, Edge or another Chromium-based browser on desktop or Android.</div>'}
@@ -4933,10 +5042,10 @@ sudo udevadm control --reload-rules &amp;&amp; sudo udevadm trigger</pre><button
     <section class="panel">
       <div class="panel-head"><h2>Notes</h2><span class="label">setup</span></div>
       <ul class="small sdr-notes">
-        <li>Needs a Chromium-based browser over HTTPS and an RTL2832U dongle with an R820T, R820T2, R860 or R828D tuner (most RTL-SDRs, including the RTL-SDR Blog V3).</li>
+        <li>Needs a Chromium-based browser over HTTPS and an RTL2832U dongle with a Rafael Micro R820T, R820T2, R860 or R828D tuner (most RTL-SDRs, including the RTL-SDR Blog V3) or a Fitipower FC0013.</li>
         <li>Linux: see "Set up on Ubuntu" above. Other distributions need the same three steps.</li>
         <li>Windows: install the WinUSB driver for the dongle, for example with Zadig.</li>
-        <li>The tuner covers about 24 MHz to 1.7 GHz. Below that, dongles with a direct sampling mod (the RTL-SDR Blog V3 has it) receive HF with "HF direct sampling" on and the antenna on the HF input. The RTL-SDR Blog V4 uses its own upconverter for HF, which this driver does not drive.</li>
+        <li>The R82xx tuners cover about 24 MHz to 1.7 GHz, the FC0013 about 22 MHz to 1.1 GHz. Below that, dongles with a direct sampling mod (the RTL-SDR Blog V3 has it) receive HF with "HF direct sampling" on and the antenna on the HF input. The RTL-SDR Blog V4 uses its own upconverter for HF, which this driver does not drive.</li>
         <li>The spectrum is shown in dBFS. Signal levels are relative to the ADC full scale, not calibrated in dBm.</li>
       </ul>
     </section>`;
@@ -5188,8 +5297,10 @@ sudo udevadm control --reload-rules &amp;&amp; sudo udevadm trigger</pre><button
     try {
       await rtl.open();
       S.rtl = rtl;
-      $v('sdr-dev').innerHTML = [['Device', dev.productName || 'RTL2832U'], ['Maker', dev.manufacturerName || '-'], ['Tuner', rtl.tuner.chip === 'R828D' ? 'R828D' : 'R820T / R820T2 / R860'],
+      $v('sdr-dev').innerHTML = [['Device', dev.productName || 'RTL2832U'], ['Maker', dev.manufacturerName || '-'], ['Tuner', rtl.tuner.label],
         ['Serial', dev.serialNumber || '-']].map(([k, v]) => `<dt>${k}</dt><dd>${h(v)}</dd>`).join('');
+      if (P.gain !== 'auto' && !rtl.tuner.gains.includes(+P.gain)) { P.gain = 'auto'; save(); }
+      $v('sdr-gain').innerHTML = opt(gainList(rtl.tuner.gains), P.gain);
       $v('sdr-connect').hidden = true; $v('sdr-close').hidden = false;
       await start();
     } catch (e) {

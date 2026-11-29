@@ -623,7 +623,15 @@ canvas.pl-con { height: auto; aspect-ratio: 1; max-width: 460px; margin: 0 auto;
 .sdr-freq { display: grid; gap: 4px; }
 .sdr-freq label { font-size: 0.84rem; font-weight: 500; color: var(--ink-2); }
 .sdr-freq-row { display: flex; align-items: center; gap: 8px; }
-.sdr-freq input { width: 11ch; font-size: 1.6rem; font-weight: 700; padding: 4px 10px; font-variant-numeric: tabular-nums; }
+.sdr-freq input { width: 12ch; font-size: 1.6rem; font-weight: 700; padding: 4px 10px; font-variant-numeric: tabular-nums; }
+.sdr-tune { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 22px; margin-bottom: 12px; }
+.sdr-tune-ctl { margin: 0; }
+.sdr-icon { display: inline-grid; place-items: center; min-width: 34px; height: 34px; padding: 0 8px; font-size: 1rem; line-height: 1; }
+.sdr-freq-row .sdr-icon { height: 44px; }
+.sdr-zoom { display: inline-flex; align-items: center; gap: 6px; }
+.sdr-zoom #sdr-zv { min-width: 2.6em; text-align: center; color: var(--ink); font-size: 0.86rem; font-variant-numeric: tabular-nums; }
+canvas.sdr-spec, canvas.sdr-wf { touch-action: pan-y; cursor: crosshair; outline-offset: -2px; }
+canvas.grab-chan { cursor: ew-resize; } canvas.grab-pan { cursor: grabbing; }
 .sdr-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
 .sdr-form { margin-top: 14px; }
 .sdr-form input[type="range"] { accent-color: var(--accent); padding: 0; background: none; border: 0; }
@@ -3721,7 +3729,12 @@ class R82xx {
   async i2cTry(bytes, tries = 3) {
     for (let t = 1; ; t++) {
       try { return await this.rtl.i2cWrite(this.addr, bytes); }
-      catch (e) { if (t >= tries) throw e; await sleep(5 * t); }
+      catch (e) {
+        if (t >= tries) throw e;
+        // The I2C repeater to the tuner can close after the bus has been idle: open it again.
+        await sleep(5 * t);
+        try { await this.rtl.repeater(true); } catch (e2) { /* the retry reports the error */ }
+      }
     }
   }
   async write(reg, vals) {
@@ -3803,8 +3816,7 @@ class R82xx {
     await this.writeMask(0x1d, 0, 0x38);
     await this.writeMask(0x1c, 0, 0x04);
     await this.writeMask(0x06, 0, 0x40);
-    await this.writeMask(0x1a, 0x30, 0x30);
-    await sleep(250);
+    await this.writeMask(0x1a, 0x30, 0x30);   // AGC clock 250 Hz (librtlsdr has no wait here)
     await this.writeMask(0x1d, 0x18, 0x38);
     await this.writeMask(0x1c, mixerTop, 0x04);
     await this.writeMask(0x1e, 14, 0x1f);
@@ -4836,7 +4848,7 @@ function sdrDownload(blob, name) {
 route('websdr', view => {
   document.title = 'WebSDR - frandomnoise';
   const hasUSB = 'usb' in navigator;
-  const P = Object.assign({ freq: 100.0e6, mode: 'wfm', bw: 180000, gain: 'auto', rate: 2400000, ppm: 0, sql: -120, vol: 50, step: 100000, direct: false, rtlagc: false, wfRange: 60 }, store('fn-websdr') || {});
+  const P = Object.assign({ freq: 100.0e6, mode: 'wfm', bw: 180000, gain: 'auto', rate: 2400000, ppm: 0, sql: -120, vol: 50, step: 100000, direct: false, rtlagc: false, wfRange: 60, zoom: 1 }, store('fn-websdr') || {});
   const opt = (list, v) => list.map(([k, t]) => `<option value="${k}"${String(k) === String(v) ? ' selected' : ''}>${h(t)}</option>`).join('');
   const gainOpts = [['auto', 'Auto (tuner AGC)'], ...R82XX_GAINS.map(g => [g, `${(g / 10).toFixed(1)} dB`])];
   view.innerHTML = `<div class="page-head"><h1>WebSDR</h1>
@@ -4845,10 +4857,6 @@ route('websdr', view => {
     <section class="panel" style="margin-bottom:16px">
       <div class="panel-head"><h2>Receiver</h2><span class="label" id="sdr-state">not connected</span></div>
       <div class="sdr-top">
-        <div class="sdr-freq">
-          <label for="sdr-f">Frequency</label>
-          <div class="sdr-freq-row"><input type="number" step="any" id="sdr-f" value="${+(P.freq / 1e6).toFixed(6)}"><span class="unit">MHz</span></div>
-        </div>
         <div class="sdr-buttons">
           <button class="btn" id="sdr-connect" type="button"${hasUSB ? '' : ' disabled'}>Connect RTL-SDR</button>
           <button class="btn ghost" id="sdr-run" type="button" hidden>Stop</button>
@@ -4858,9 +4866,6 @@ route('websdr', view => {
       </div>
       <div class="sdr-recinfo" id="sdr-recinfo" hidden><i class="sdr-dot"></i><span></span></div>
       <div class="pl-form sdr-form">
-        <div class="field"><label for="sdr-mode">Mode</label><select id="sdr-mode">${opt(Object.entries(SDR_MODES).map(([k, m]) => [k, m.label]), P.mode)}</select></div>
-        <div class="field"><label for="sdr-bw">Bandwidth</label><select id="sdr-bw"></select></div>
-        <div class="field"><label for="sdr-step">Tuning step</label><select id="sdr-step">${opt(SDR_STEPS, P.step)}</select></div>
         <div class="field"><label for="sdr-gain">Gain</label><select id="sdr-gain">${opt(gainOpts, P.gain)}</select></div>
         <div class="field"><label for="sdr-rate">Sample rate</label><select id="sdr-rate">${opt(SDR_RATES, P.rate)}</select></div>
         <div class="field"><label for="sdr-ppm">Frequency correction</label><input type="number" step="1" id="sdr-ppm" value="${P.ppm}"><span class="unit">ppm</span></div>
@@ -4878,10 +4883,27 @@ route('websdr', view => {
     </section>
     <section class="panel" style="margin-bottom:16px">
       <div class="panel-head"><h2>Spectrum and waterfall</h2><span class="label" id="sdr-listen"></span></div>
-      <div class="pl-ctl"><label>Waterfall range<select id="sdr-wfr">${opt([[40, '40 dB'], [60, '60 dB'], [80, '80 dB']], P.wfRange)}</select></label></div>
-      <canvas class="sdr-spec" id="sdr-spec"></canvas>
-      <canvas class="sdr-wf" id="sdr-wf"></canvas>
-      <div class="pl-read" id="sdr-read">Click the spectrum or waterfall to tune there, scroll over it to step the frequency.</div>
+      <div class="sdr-tune">
+        <div class="sdr-freq">
+          <label for="sdr-f">Frequency</label>
+          <div class="sdr-freq-row">
+            <button class="btn ghost sdr-icon" type="button" id="sdr-dn" aria-label="Step down"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            <input type="number" step="${P.step / 1e6}" id="sdr-f" value="${+(P.freq / 1e6).toFixed(6)}">
+            <button class="btn ghost sdr-icon" type="button" id="sdr-up" aria-label="Step up"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            <span class="unit">MHz</span>
+          </div>
+        </div>
+        <div class="pl-ctl sdr-tune-ctl">
+          <label>Mode<select id="sdr-mode">${opt(Object.entries(SDR_MODES).map(([k, m]) => [k, m.label]), P.mode)}</select></label>
+          <label>Bandwidth<select id="sdr-bw"></select></label>
+          <label>Step<select id="sdr-step">${opt(SDR_STEPS, P.step)}</select></label>
+          <label>Zoom<span class="sdr-zoom"><button class="btn ghost sdr-icon" type="button" id="sdr-zout" aria-label="Zoom out">-</button><span id="sdr-zv">1×</span><button class="btn ghost sdr-icon" type="button" id="sdr-zin" aria-label="Zoom in">+</button></span></label>
+          <label>Waterfall range<select id="sdr-wfr">${opt([[40, '40 dB'], [60, '60 dB'], [80, '80 dB']], P.wfRange)}</select></label>
+        </div>
+      </div>
+      <canvas class="sdr-spec" id="sdr-spec" tabindex="0" aria-label="Spectrum: click to tune, drag to move"></canvas>
+      <canvas class="sdr-wf" id="sdr-wf" tabindex="0" aria-label="Waterfall: click to tune, drag to move"></canvas>
+      <div class="pl-read" id="sdr-read"></div>
     </section>
     <section class="panel" style="margin-bottom:16px" id="sdr-setup">
       <div class="panel-head"><h2>Set up on Ubuntu</h2><span class="label">one time</span></div>
@@ -4920,7 +4942,8 @@ sudo udevadm control --reload-rules &amp;&amp; sudo udevadm trigger</pre><button
     </section>`;
 
   const $v = id => $('#' + id);
-  const S = { rtl: null, worker: null, ctx: null, node: null, running: false, center: 0, offset: 0, rate: P.rate, seq: 0, done: 0, drops: 0, bytes: 0, t0: 0, spec: null, wf: null, level: -200 };
+  const S = { rtl: null, worker: null, ctx: null, node: null, running: false, center: 0, offset: 0, rate: P.rate, seq: 0, done: 0, drops: 0, bytes: 0, t0: 0, spec: null, wf: null, level: -200, viewC: 0, drag: null };
+  const HINT = 'Click to tune. Drag the channel to fine tune, drag elsewhere to move the band. Scroll to step, Ctrl and scroll to zoom. Arrow keys step, + and - zoom.';
   const msg = (t, warn = true) => { const m = $v('sdr-msg'); m.hidden = !t; m.textContent = t || ''; m.classList.toggle('sdr-info', !warn); };
   const save = () => store('fn-websdr', P);
   const queue = (() => { let q = Promise.resolve(); return fn => (q = q.then(fn, fn)); })();   // serialise USB control traffic
@@ -4938,7 +4961,7 @@ sudo udevadm control --reload-rules &amp;&amp; sudo udevadm trigger</pre><button
   };
   showSliders();
 
-  function workerCfg() { return { fs: S.rate, offset: S.offset, mode: P.mode, bw: P.bw, sql: P.sql <= -120 ? -1e9 : P.sql, vol: (P.vol / 100) ** 2 * 2, nfft: 2048, fps: 25 }; }
+  function workerCfg() { return { fs: S.rate, offset: S.offset, mode: P.mode, bw: P.bw, sql: P.sql <= -120 ? -1e9 : P.sql, vol: (P.vol / 100) ** 2 * 2, nfft: 4096, fps: 25 }; }
   const pushCfg = () => S.worker && S.worker.postMessage({ type: 'config', cfg: workerCfg() });
 
   function listenText() {
@@ -4947,27 +4970,83 @@ sudo udevadm control --reload-rules &amp;&amp; sudo udevadm trigger</pre><button
   }
   listenText();
 
-  // Tune to f: move only the digital offset when the channel stays inside the band and
-  // off the DC spike, otherwise retune the hardware with the channel at +rate/8.
-  async function tune(f, force) {
-    P.freq = Math.round(f);
-    $v('sdr-f').value = +(P.freq / 1e6).toFixed(6);
-    save(); listenText();
-    if (!S.rtl) return;
-    const half = P.bw / 2, off = P.freq - S.center, edge = S.rate * 0.45;
-    if (!force && S.center && Math.abs(off) + half < edge && Math.abs(off) > half + 5000) { S.offset = off; pushCfg(); return; }
-    const center = Math.max(0, P.freq - Math.round(S.rate / 8));
-    if (!P.direct && center < 24e6) msg('Below about 24 MHz the tuner cannot follow. Turn on HF direct sampling if your dongle supports it.');
-    else msg('');
-    S.center = center; S.offset = P.freq - center; pushCfg();
+  // ---- tuning. The hardware centre (S.center) and the listening frequency (P.freq) are
+  // separate: inside the band only the digital offset moves.
+  const showFreq = () => {
+    const el = $v('sdr-f');
+    if (document.activeElement !== el) el.value = +(P.freq / 1e6).toFixed(6);
+    listenText();
+  };
+  // Hardware retunes are coalesced: while one is running only the newest request is kept.
+  let hwWant = null, hwBusy = false;
+  function hwRetune(c) {
+    hwWant = c;
+    if (hwBusy || !S.rtl) return;
+    hwBusy = true;
+    (async () => {
+      while (hwWant !== null && S.rtl) {
+        const want = hwWant; hwWant = null;
+        await queue(async () => {
+          try { await S.rtl.setCenter(want); if (!P.direct && S.rtl.tuner && !S.rtl.tuner.hasLock) msg(`The tuner PLL did not lock at ${(want / 1e6).toFixed(3)} MHz.`); }
+          catch (e) { msg(e.message); }
+        });
+      }
+      hwBusy = false;
+    })();
+  }
+  function moveCenter(c) {
+    c = Math.max(0, Math.round(c));
+    if (!P.direct && c < 24e6) msg('Below about 24 MHz the tuner cannot follow. Turn on HF direct sampling if your dongle supports it.');
+    if (S.center && c !== S.center) { shiftWf(c - S.center); S.spec = null; }
+    S.center = c; S.offset = P.freq - c; pushCfg();
     if (S.rec) {   // new SigMF capture segment; one at the same sample index is replaced
-      const cap = { 'core:sample_start': S.rec.bytes / 2, 'core:frequency': center, 'core:datetime': new Date().toISOString() }, list = S.rec.captures;
+      const cap = { 'core:sample_start': S.rec.bytes / 2, 'core:frequency': c, 'core:datetime': new Date().toISOString() }, list = S.rec.captures;
       if (list.at(-1)['core:sample_start'] === cap['core:sample_start']) list[list.length - 1] = cap; else list.push(cap);
     }
-    await queue(async () => {
-      try { await S.rtl.setCenter(center); if (!P.direct && S.rtl.tuner && !S.rtl.tuner.hasLock) msg(`The tuner PLL did not lock at ${(center / 1e6).toFixed(3)} MHz.`); }
-      catch (e) { msg(e.message); }
-    });
+    clampView();
+    hwRetune(c);
+  }
+  // Tune to f: digital offset when the channel stays inside the band and off the DC spike,
+  // otherwise retune the hardware with the channel at +rate/8.
+  function tune(f, force) {
+    P.freq = Math.max(0, Math.round(f));
+    save(); showFreq();
+    if (!S.rtl) { draw(); return; }
+    const half = P.bw / 2, off = P.freq - S.center, edge = S.rate * 0.45;
+    if (!force && S.center && Math.abs(off) + half < edge && Math.abs(off) > half + 5000) { S.offset = off; pushCfg(); }
+    else moveCenter(P.freq - Math.round(S.rate / 8));
+    followView(); draw();
+  }
+  const snap = f => Math.round(f / P.step) * P.step;
+  const stepBy = n => tune(snap(P.freq) + n * P.step);
+
+  // ---- view: what part of the band is drawn (zoom 1 shows the whole band)
+  const span = () => S.rate / P.zoom;
+  const band = () => { const c = S.center || P.freq - S.rate / 8; return [c - S.rate / 2, c + S.rate / 2]; };
+  function clampView() {
+    const [b0, b1] = band(), sp = span();
+    if (P.zoom === 1) S.viewC = (b0 + b1) / 2;
+    else if (!S.viewC) S.viewC = P.freq;   // first view when zoomed: centred on the channel
+    S.viewC = Math.min(b1 - sp / 2, Math.max(b0 + sp / 2, S.viewC));
+  }
+  function followView() {   // keep the listening channel on screen when zoomed in
+    if (P.zoom === 1) { clampView(); return; }
+    const sp = span(), lo = S.viewC - sp * 0.42, hi = S.viewC + sp * 0.42;
+    if (P.freq < lo) S.viewC -= lo - P.freq; else if (P.freq > hi) S.viewC += P.freq - hi;
+    clampView();
+  }
+  const viewRange = () => { clampView(); return [S.viewC - span() / 2, S.viewC + span() / 2]; };
+  function setZoom(z, anchor) {
+    z = Math.max(1, Math.min(16, z));
+    if (z === P.zoom) return;
+    const old = span();
+    P.zoom = z; save();
+    if (!S.viewC) clampView();
+    // Buttons and keys centre the view on the channel, Ctrl and wheel zooms around the pointer.
+    S.viewC = anchor === undefined ? P.freq : anchor - (anchor - S.viewC) * (span() / old);
+    clampView();
+    $v('sdr-zv').textContent = `${z}×`;
+    draw();
   }
 
   async function applyHw() {
@@ -4982,11 +5061,15 @@ sudo udevadm control --reload-rules &amp;&amp; sudo udevadm trigger</pre><button
       await r.resetBuffer();
     });
     pushCfg();
-    await tune(P.freq, true);
+    tune(P.freq, true);
   }
 
+  // Never wait on resume(): a browser that holds audio back until a click would otherwise
+  // stall the receiver. The first click on the page wakes the audio instead.
+  const wake = () => { if (S.ctx && S.ctx.state !== 'running') S.ctx.resume().catch(() => {}); };
+  document.addEventListener('pointerdown', wake);
   async function startAudio() {
-    if (S.ctx) { await S.ctx.resume(); return; }
+    if (S.ctx) { wake(); return; }
     let ctx;
     try { ctx = new AudioContext({ sampleRate: 48000, latencyHint: 'playback' }); } catch (e) { ctx = new AudioContext({ latencyHint: 'playback' }); }
     const url = URL.createObjectURL(new Blob([`(${sdrWorklet.toString()})();`], { type: 'text/javascript' }));
@@ -4998,7 +5081,7 @@ sudo udevadm control --reload-rules &amp;&amp; sudo udevadm trigger</pre><button
     node.port.postMessage({ port: ch.port2 }, [ch.port2]);
     S.worker.postMessage({ type: 'port', port: ch.port1 }, [ch.port1]);
     S.ctx = ctx; S.node = node;
-    await ctx.resume();
+    wake();
   }
 
   function startWorker() {
@@ -5089,7 +5172,7 @@ sudo udevadm control --reload-rules &amp;&amp; sudo udevadm trigger</pre><button
     stop();
     await sleep(100);
     if (S.rtl) await S.rtl.close();
-    S.rtl = null; S.center = 0;
+    S.rtl = null; S.center = 0; S.viewC = 0;
     $v('sdr-run').hidden = true; $v('sdr-close').hidden = true; $v('sdr-connect').hidden = false;
     $v('sdr-state').textContent = 'not connected';
     $v('sdr-dev').innerHTML = '';
@@ -5123,17 +5206,22 @@ sudo udevadm control --reload-rules &amp;&amp; sudo udevadm trigger</pre><button
 
   // ---- controls
   $v('sdr-f').addEventListener('change', () => { const f = parseFloat($v('sdr-f').value) * 1e6; if (Number.isFinite(f) && f > 0) tune(f); });
+  $v('sdr-f').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });
+  $v('sdr-dn').addEventListener('click', () => stepBy(-1));
+  $v('sdr-up').addEventListener('click', () => stepBy(1));
+  $v('sdr-zin').addEventListener('click', () => setZoom(P.zoom * 2));
+  $v('sdr-zout').addEventListener('click', () => setZoom(P.zoom / 2));
   $v('sdr-mode').addEventListener('change', () => {
     P.mode = $v('sdr-mode').value; fillBw(); P.bw = +$v('sdr-bw').value;
-    P.step = SDR_MODES[P.mode].step; $v('sdr-step').value = P.step;
+    P.step = SDR_MODES[P.mode].step; $v('sdr-step').value = P.step; $v('sdr-f').step = P.step / 1e6;
     save(); pushCfg(); listenText(); tune(P.freq);
   });
   $v('sdr-bw').addEventListener('change', () => { P.bw = +$v('sdr-bw').value; save(); pushCfg(); tune(P.freq); });
-  $v('sdr-step').addEventListener('change', () => { P.step = +$v('sdr-step').value; save(); });
+  $v('sdr-step').addEventListener('change', () => { P.step = +$v('sdr-step').value; $v('sdr-f').step = P.step / 1e6; save(); });
   $v('sdr-gain').addEventListener('change', () => { P.gain = $v('sdr-gain').value; save(); if (S.rtl && !P.direct) queue(() => S.rtl.setGain(P.gain === 'auto' ? null : +P.gain)).catch(e => msg(e.message)); });
   $v('sdr-sql').addEventListener('input', () => { P.sql = +$v('sdr-sql').value; showSliders(); save(); pushCfg(); });
   $v('sdr-vol').addEventListener('input', () => { P.vol = +$v('sdr-vol').value; showSliders(); save(); pushCfg(); });
-  $v('sdr-wfr').addEventListener('change', () => { P.wfRange = +$v('sdr-wfr').value; save(); });
+  $v('sdr-wfr').addEventListener('change', () => { P.wfRange = +$v('sdr-wfr').value; save(); draw(); });
   const restart = async () => { if (!S.rtl) return; const was = S.running; stop(); await sleep(60); if (was) await start(); else await applyHw(); };
   $v('sdr-rate').addEventListener('change', () => { P.rate = +$v('sdr-rate').value; save(); restart(); });
   $v('sdr-ppm').addEventListener('change', () => { P.ppm = Math.round(parseFloat($v('sdr-ppm').value) || 0); save(); restart(); });
@@ -5153,79 +5241,160 @@ sudo udevadm control --reload-rules &amp;&amp; sudo udevadm trigger</pre><button
   $v('sdr-rtlagc').addEventListener('change', () => { P.rtlagc = $v('sdr-rtlagc').checked; save(); if (S.rtl) queue(() => S.rtl.setRtlAgc(P.rtlagc)); });
 
   // ---- spectrum and waterfall (shared x axis: same frame padding)
+  // The waterfall history is kept at full band width, one column per FFT bin. Zoom and pan
+  // only choose which part is drawn, and a hardware retune shifts the history so old rows
+  // stay lined up with frequency.
   const PAD = { l: 56, r: 12, t: 10, b: 28 }, WPAD = { l: 56, r: 12, t: 0, b: 6 };
-  const fRange = () => { const c = S.center || P.freq - S.rate / 8; return [c - S.rate / 2, c + S.rate / 2]; };
+  function shiftWf(dc) {
+    if (!S.wf) return;
+    const px = -dc / S.rate * S.wf.width, w = S.wf.getContext('2d');
+    w.globalCompositeOperation = 'copy'; w.drawImage(S.wf, px, 0); w.globalCompositeOperation = 'source-over';
+  }
   function drawSpec() {
     const cv = $v('sdr-spec'), F = plFrame(cv, PAD), C = plColors(), { ctx, A, dpr } = F;
-    const fr = fRange(), [fs_, fu] = plHzUnit(fr[1] - fr[0], fr[0]);
-    const tags = plAxes(F, C, fr, [-110, -10], [fs_, fu], false, 'dBFS');
-    const X = f => A.x + (f - fr[0]) / (fr[1] - fr[0]) * A.w, Y = v => A.y + A.h - (Math.max(-110, Math.min(-10, v)) + 110) / 100 * A.h;
+    const vr = viewRange(), [b0] = band(), [fs_, fu] = vr[0] >= 1e6 ? [1e6, 'MHz'] : plHzUnit(vr[1] - vr[0], vr[0]);   // radio frequencies read best in MHz
+    const tags = plAxes(F, C, vr, [-110, -10], [fs_, fu], false, 'dBFS');
+    const X = f => A.x + (f - vr[0]) / (vr[1] - vr[0]) * A.w, Y = v => A.y + A.h - (Math.max(-110, Math.min(-10, v)) + 110) / 100 * A.h;
     ctx.save(); ctx.beginPath(); ctx.rect(A.x, A.y, A.w, A.h); ctx.clip();
     const x0 = X(P.freq - P.bw / 2), x1 = X(P.freq + P.bw / 2);
-    ctx.fillStyle = C.a; ctx.globalAlpha = 0.14; ctx.fillRect(x0, A.y, Math.max(2 * dpr, x1 - x0), A.h); ctx.globalAlpha = 1;
+    ctx.fillStyle = C.a; ctx.globalAlpha = S.drag && S.drag.kind === 'chan' ? 0.26 : 0.14; ctx.fillRect(x0, A.y, Math.max(2 * dpr, x1 - x0), A.h); ctx.globalAlpha = 1;
     ctx.strokeStyle = C.warn; ctx.lineWidth = 1.5 * dpr; ctx.beginPath(); ctx.moveTo(X(P.freq), A.y); ctx.lineTo(X(P.freq), A.y + A.h); ctx.stroke();
     if (S.spec) {
-      const n = S.spec.length, cols = Math.round(A.w);
+      const n = S.spec.length, cols = Math.round(A.w), k0 = (vr[0] - b0) / S.rate * n, kw = (vr[1] - vr[0]) / S.rate * n;
       ctx.beginPath();
       for (let c = 0; c < cols; c++) {
-        const a = Math.floor(c * n / cols), b = Math.max(a + 1, Math.floor((c + 1) * n / cols));
-        let m = -200; for (let k = a; k < b; k++) if (S.spec[k] > m) m = S.spec[k];
+        const a = Math.floor(k0 + c * kw / cols), b = Math.max(a + 1, Math.floor(k0 + (c + 1) * kw / cols));
+        let m = -200; for (let k = Math.max(0, a); k < Math.min(n, b); k++) if (S.spec[k] > m) m = S.spec[k];
         c ? ctx.lineTo(A.x + c, Y(m)) : ctx.moveTo(A.x, Y(m));
       }
       ctx.strokeStyle = C.a; ctx.lineWidth = 1.2 * dpr; ctx.stroke();
     }
     ctx.restore(); tags();
-    S.specMap = { A, fr };
+    S.specMap = { A, vr };
     recInfo();
     const secs = (performance.now() - S.t0) / 1000;
     if (S.running && secs > 1) {
       const rate = S.bytes / 2 / secs;
       $v('sdr-state').textContent = `receiving, ${(rate / 1e6).toFixed(2)} MS/s${S.drops ? `, ${S.drops} buffers dropped` : ''}`;
     }
-    if (!S.hover && S.running) $v('sdr-read').textContent = `Channel level ${fmt(S.level, 1)} dBFS${P.sql > -120 ? (S.open ? ', squelch open' : ', squelch closed') : ''}. Click to tune, scroll to step.`;
+    if (!S.hover) $v('sdr-read').textContent = S.running ? `Channel level ${fmt(S.level, 1)} dBFS${P.sql > -120 ? (S.open ? ', squelch open' : ', squelch closed') : ''}. ${HINT}` : HINT;
   }
-  function addWfRow(row) {
+  function wfFrame() {
     const cv = $v('sdr-wf'), dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
     const W = Math.max(1, Math.round(r.width * dpr)), H = Math.max(1, Math.round(r.height * dpr));
-    if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; S.wf = null; }
-    const A = { x: WPAD.l * dpr, y: WPAD.t * dpr, w: Math.max(10, W - (WPAD.l + WPAD.r) * dpr), h: Math.max(10, H - (WPAD.t + WPAD.b) * dpr) };
-    const cols = Math.round(A.w), rows = Math.round(A.h);
-    if (!S.wf || S.wf.width !== cols || S.wf.height !== rows) { S.wf = document.createElement('canvas'); S.wf.width = cols; S.wf.height = rows; }
+    if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+    return { cv, W, H, dpr, A: { x: WPAD.l * dpr, y: WPAD.t * dpr, w: Math.max(10, W - (WPAD.l + WPAD.r) * dpr), h: Math.max(10, H - (WPAD.t + WPAD.b) * dpr) } };
+  }
+  function addWfRow(row) {
+    const { A } = wfFrame(), rows = Math.round(A.h), n = row.length;
+    if (!S.wf || S.wf.width !== n || S.wf.height !== rows) { S.wf = document.createElement('canvas'); S.wf.width = n; S.wf.height = rows; }
     const C = plColors(), w = S.wf.getContext('2d');
     w.drawImage(S.wf, 0, 1);
-    const sorted = Float32Array.from(row).sort(), floor = sorted[Math.floor(sorted.length * 0.2)] - 3;
+    const sorted = Float32Array.from(row).sort(), floor = sorted[Math.floor(n * 0.2)] - 3;
     S.wfFloor = S.wfFloor === undefined ? floor : S.wfFloor * 0.9 + floor * 0.1;
-    const lo = S.wfFloor, span = P.wfRange, img = w.createImageData(cols, 1), n = row.length;
-    for (let c = 0; c < cols; c++) {
-      const a = Math.floor(c * n / cols), b = Math.max(a + 1, Math.floor((c + 1) * n / cols));
-      let m = -200; for (let k = a; k < b; k++) if (row[k] > m) m = row[k];
-      const u = Math.max(0, Math.min(255, Math.round((m - lo) / span * 255)));
-      img.data[c * 4] = C.lut[u * 3]; img.data[c * 4 + 1] = C.lut[u * 3 + 1]; img.data[c * 4 + 2] = C.lut[u * 3 + 2]; img.data[c * 4 + 3] = 255;
+    const lo = S.wfFloor, sp = P.wfRange, img = w.createImageData(n, 1);
+    for (let k = 0; k < n; k++) {
+      const u = Math.max(0, Math.min(255, Math.round((row[k] - lo) / sp * 255)));
+      img.data[k * 4] = C.lut[u * 3]; img.data[k * 4 + 1] = C.lut[u * 3 + 1]; img.data[k * 4 + 2] = C.lut[u * 3 + 2]; img.data[k * 4 + 3] = 255;
     }
     w.putImageData(img, 0, 0);
-    const ctx = cv.getContext('2d');
+    drawWf();
+  }
+  function drawWf() {
+    const { cv, W, H, A, dpr } = wfFrame(), ctx = cv.getContext('2d'), C = plColors();
     ctx.clearRect(0, 0, W, H);
-    ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(S.wf, A.x, A.y, A.w, A.h);
-    const fr = fRange(), X = f => A.x + (f - fr[0]) / (fr[1] - fr[0]) * A.w;
+    const vr = viewRange(), [b0] = band(), X = f => A.x + (f - vr[0]) / (vr[1] - vr[0]) * A.w;
+    if (S.wf) {
+      const sx = (vr[0] - b0) / S.rate * S.wf.width, sw = (vr[1] - vr[0]) / S.rate * S.wf.width;
+      ctx.imageSmoothingEnabled = sw > A.w; ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(S.wf, sx, 0, sw, S.wf.height, A.x, A.y, A.w, A.h);
+    }
+    ctx.fillStyle = C.a; ctx.globalAlpha = 0.12; ctx.fillRect(X(P.freq - P.bw / 2), A.y, Math.max(dpr, X(P.freq + P.bw / 2) - X(P.freq - P.bw / 2)), A.h); ctx.globalAlpha = 1;
     ctx.strokeStyle = C.warn; ctx.lineWidth = dpr; ctx.setLineDash([4 * dpr, 4 * dpr]);
     ctx.beginPath(); ctx.moveTo(X(P.freq), A.y); ctx.lineTo(X(P.freq), A.y + A.h); ctx.stroke(); ctx.setLineDash([]);
-    S.wfMap = { A, fr };
+    S.wfMap = { A, vr };
   }
+  let raf = 0;
+  const draw = () => { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; drawSpec(); drawWf(); }); };
+
+  // Pointer: press on the channel and drag to fine tune, press elsewhere and drag to move the
+  // band (or the zoomed view), press and release without moving to tune there.
   for (const id of ['sdr-spec', 'sdr-wf']) {
     const cv = $v(id), map = () => (id === 'sdr-spec' ? S.specMap : S.wfMap);
-    const fAt = e => { const m = map(); if (!m) return null; const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) * (cv.width / r.width); if (x < m.A.x || x > m.A.x + m.A.w) return null; return m.fr[0] + (x - m.A.x) / m.A.w * (m.fr[1] - m.fr[0]); };
-    cv.addEventListener('click', e => { const f = fAt(e); if (f === null) return; tune(Math.round(f / P.step) * P.step); });
-    cv.addEventListener('pointermove', e => { const f = fAt(e); S.hover = f !== null; if (f !== null) $v('sdr-read').textContent = `${(f / 1e6).toFixed(4)} MHz, click to tune here`; });
-    cv.addEventListener('pointerleave', () => { S.hover = false; });
-    cv.addEventListener('wheel', e => { if (!S.rtl) return; e.preventDefault(); tune(Math.round(P.freq / P.step) * P.step + (e.deltaY < 0 ? P.step : -P.step)); }, { passive: false });
+    const xAt = e => { const r = cv.getBoundingClientRect(); return (e.clientX - r.left) * (cv.width / r.width); };
+    const fAt = (x, m) => m.vr[0] + (x - m.A.x) / m.A.w * (m.vr[1] - m.vr[0]);
+    cv.addEventListener('pointerdown', e => {
+      const m = map(); if (!m || e.button > 0) return;
+      const x = xAt(e); if (x < m.A.x || x > m.A.x + m.A.w) return;
+      const hz = (m.vr[1] - m.vr[0]) / m.A.w, chanPx = Math.max(10 * (window.devicePixelRatio || 1), P.bw / 2 / hz);
+      const onChan = Math.abs(x - (m.A.x + (P.freq - m.vr[0]) / hz)) <= chanPx;
+      S.drag = { kind: onChan ? 'chan' : 'pan', x0: x, hz, f0: P.freq, c0: S.center, v0: S.viewC, moved: false, id: e.pointerId };
+      cv.setPointerCapture(e.pointerId);
+      cv.classList.add(onChan ? 'grab-chan' : 'grab-pan');
+    });
+    cv.addEventListener('pointermove', e => {
+      const m = map(); if (!m) return;
+      const x = xAt(e), d = S.drag;
+      if (!d) {
+        const inside = x >= m.A.x && x <= m.A.x + m.A.w; S.hover = inside;
+        if (inside) $v('sdr-read').textContent = `${(fAt(x, m) / 1e6).toFixed(4)} MHz. ${HINT}`;
+        return;
+      }
+      const df = (x - d.x0) * d.hz;
+      if (!d.moved && Math.abs(x - d.x0) < 4) return;
+      d.moved = true;
+      if (d.kind === 'chan') {
+        P.freq = Math.max(0, snap(d.f0 + df));
+        const off = P.freq - S.center;
+        if (S.rtl && Math.abs(off) + P.bw / 2 > S.rate * 0.47) moveCenter(P.freq - Math.sign(off) * S.rate * 0.3);
+        else { S.offset = off; pushCfg(); }
+        followView(); save(); showFreq();
+      } else if (P.zoom > 1 && d.v0) {
+        S.viewC = d.v0 - df;
+        const [b0, b1] = band(), sp = span();
+        if (S.rtl && (S.viewC - sp / 2 < b0 || S.viewC + sp / 2 > b1)) moveCenter(S.center + (S.viewC < (b0 + b1) / 2 ? S.viewC - sp / 2 - b0 : S.viewC + sp / 2 - b1));
+        clampView();
+      } else if (S.rtl && d.c0) {
+        moveCenter(d.c0 - df);
+        const off = P.freq - S.center, lim = S.rate * 0.47 - P.bw / 2;   // the channel rides along at the band edge
+        if (Math.abs(off) > lim) { P.freq = Math.round(S.center + Math.sign(off) * lim); S.offset = P.freq - S.center; pushCfg(); save(); showFreq(); }
+      }
+      draw();
+    });
+    const end = e => {
+      const d = S.drag; if (!d || e.pointerId !== d.id) return;
+      S.drag = null; cv.classList.remove('grab-chan', 'grab-pan');
+      const m = map();
+      if (!d.moved && m) tune(snap(fAt(d.x0, m)));
+      else if (d.kind === 'chan') tune(P.freq);
+      draw();
+    };
+    cv.addEventListener('pointerup', end);
+    cv.addEventListener('pointercancel', end);
+    cv.addEventListener('pointerleave', () => { if (!S.drag) { S.hover = false; draw(); } });
+    cv.addEventListener('wheel', e => {
+      e.preventDefault();
+      const m = map();
+      if (e.ctrlKey || e.metaKey) { if (m) setZoom(e.deltaY < 0 ? P.zoom * 2 : P.zoom / 2, fAt(xAt(e), m)); }
+      else stepBy(e.deltaY < 0 ? 1 : -1);
+    }, { passive: false });
+    cv.addEventListener('keydown', e => {
+      const k = { ArrowRight: () => stepBy(1), ArrowUp: () => stepBy(1), ArrowLeft: () => stepBy(-1), ArrowDown: () => stepBy(-1),
+        '+': () => setZoom(P.zoom * 2), '=': () => setZoom(P.zoom * 2), '-': () => setZoom(P.zoom / 2) }[e.key];
+      if (k) { e.preventDefault(); k(); }
+    });
   }
-  drawSpec();
-  const onTheme = () => drawSpec();
+  $v('sdr-zv').textContent = `${P.zoom}×`;
+  draw();
+  const onTheme = () => draw();
   window.addEventListener('fn-theme', onTheme);
+  const onResize = () => draw();
+  window.addEventListener('resize', onResize);
 
   return () => {
+    document.removeEventListener('pointerdown', wake);
     window.removeEventListener('fn-theme', onTheme);
+    window.removeEventListener('resize', onResize);
     if (hasUSB) navigator.usb.removeEventListener('disconnect', onUsbGone);
     S.running = false;
     if (S.worker) S.worker.terminate();
